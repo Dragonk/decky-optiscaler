@@ -1,20 +1,16 @@
 /**
- * UI translations. English is the source language: every user-facing
- * string in the components is written in English and passed through
- * `t()`. When the language resolved from the Steam client is Polish,
- * `t()` looks the source string up in `PL` and returns the translation;
- * anything missing falls back to the English source. `{0}`, `{1}`, ...
- * in a pattern are replaced with the positional arguments.
+ * 界面翻译以英文原文为键，通过 t() 查找对应语言的译文。
+ * 根据 Steam 客户端语言选择波兰语或简体中文，缺失时回退英文。
+ * 模板中的 {0}、{1} 等占位符按位置替换为调用参数。
  *
- * Intentionally NOT translated: `config/generatedSchema.ts` (generated),
- * `config/labels.ts` (mirrors the wording of OptiScaler's own in-game
- * overlay, so a setting can be recognised there) and `config/keys.ts`
- * (physical key names).
+ * 保留 generatedSchema.ts 的自动生成内容、labels.ts 中与游戏内
+ * 叠加层对应的设置名称，以及 keys.ts 中的物理按键名称。
  */
 
 import { useSyncExternalStore } from "react";
+import { ZH } from "./i18n/zh";
 
-export type Lang = "en" | "pl";
+export type Lang = "en" | "pl" | "zh";
 
 let current: Lang = "en";
 const listeners = new Set<() => void>();
@@ -44,7 +40,10 @@ export function useLang(): Lang {
 
 /** Translate `source`, substituting `{0}`, `{1}`, ... with `args`. */
 export function t(source: string, args?: unknown[]): string {
-  let text = current === "pl" ? PL[source] ?? source : source;
+  const dictionary = DICTIONARIES[current];
+  let text = dictionary && Object.prototype.hasOwnProperty.call(dictionary, source)
+    ? dictionary[source] ?? source
+    : source;
   if (args) {
     args.forEach((a, i) => {
       text = text.split("{" + i + "}").join(String(a));
@@ -66,10 +65,9 @@ export function plural(n: number, one: string, few: string, many: string): strin
 }
 
 /**
- * Resolve the UI language from the two signals a Deck offers: the webview
- * locale (which follows the Steam client on SteamOS) and the language the
- * backend read from Steam's own files. Polish from either signal wins;
- * everything else is English, since those are the two dictionaries.
+ * 根据网页视图区域设置和后端读取的 Steam 语言选择字典。
+ * 保留现有波兰语优先规则，简体中文使用相同的双信号回退。
+ * 尚无对应字典的语言继续使用英文。
  */
 export function pickLang(
   navigatorLanguage: string | undefined,
@@ -77,6 +75,8 @@ export function pickLang(
 ): Lang {
   if ((navigatorLanguage ?? "").toLowerCase().startsWith("pl")) return "pl";
   if ((steamLanguage ?? "").toLowerCase() === "polish") return "pl";
+  if (/^zh(?:$|-(?:cn|sg|hans)(?:-|$))/i.test(navigatorLanguage ?? "")) return "zh";
+  if ((steamLanguage ?? "").toLowerCase() === "schinese") return "zh";
   return "en";
 }
 
@@ -729,3 +729,5 @@ const PL: Record<string, string> = {
   "Searching…": "Szukanie…",
   "No entries matched that text.": "Żaden wpis nie pasuje do tego tekstu.",
 };
+
+const DICTIONARIES: Partial<Record<Lang, Record<string, string>>> = { pl: PL, zh: ZH };
