@@ -2140,10 +2140,10 @@ def check_compat_profiles():
     """A game that crashes on OptiScaler's hooks gets its stable profile.
 
     The Outlaws diagnosis showed two independent crash paths: the Vulkan
-    overlay's swapchain and the live ASI. FSR 4 Lite also faulted inside
-    FFXFeatureDx12::EvaluateInternal, while FSR 3.1 with XeSS input ran. The
-    profile therefore has to turn all three off at install time, survive the
-    FSR 4 preset, and skip installing the ASI altogether.
+    overlay's swapchain and the live ASI. FSR 4.1.2 itself ran with both off,
+    so the profile keeps FSR 4 Lite as the default while turning the overlay
+    and ASI off; FSR 3.1 remains a manual fallback. The profile has to survive
+    the FSR 4 preset and skip installing the ASI altogether.
     """
     import tempfile
 
@@ -2186,11 +2186,13 @@ def check_compat_profiles():
               result["live"])
         check("and ASI loading stays off",
               ini.get("Plugins", "LoadAsiPlugins") == "false", ini.to_dict())
-        check("FSR 3.1 is selected instead of the unstable FSR 4 path",
-              ini.get("FSR", "UpscalerIndex") == "1"
-              and ini.get("FSR", "Fsr4GpuSupport") == "0"
-              and ini.get("FSR", "Fsr4Model") == "0"
-              and ini.get("FSR", "Fsr4EnableWatermark") == "false", ini.to_dict())
+        check("FSR 4.1.2 INT8 Lite is selected",
+              ini.get("FSR", "UpscalerIndex") == "0"
+              and ini.get("FSR", "Fsr4GpuSupport") == "4"
+              and ini.get("FSR", "Fsr4Model") == "3"
+              and ini.get("FSR", "Fsr4EnableWatermark") == "true", ini.to_dict())
+        check("the profile records its revision",
+              compat.versions(game) == {"star-wars-outlaws": 2}, compat.versions(game))
         check("FSR 3.1/FidelityFX input hooking is turned off",
               ini.get("Inputs", "EnableFfxInputs") == "false"
               and ini.get("Inputs", "UseFfxInputs") == "false"
@@ -2204,7 +2206,7 @@ def check_compat_profiles():
               and ini.get("fakenvapi", "UseFakenvapi") == "false", ini.to_dict())
         check("the new Agility SDK folder stays inactive",
               ini.get("FSR", "FsrAgilitySDKUpgrade") == "false", ini.to_dict())
-        check("the FidelityFX backend is still the one carrying FSR 3.1",
+        check("the FidelityFX backend is still selected",
               ini.get("Upscalers", "Dx12Upscaler") == "ffx", ini.to_dict())
 
         again = compat.apply(game)
@@ -2214,10 +2216,10 @@ def check_compat_profiles():
 
         # The upscaler belongs to the user after install. A start-up repair may
         # put the crash-safety keys back, but it must not undo a deliberate
-        # switch to FSR 4 in the UI.
+        # switch back to FSR 3.1 in the UI.
         repaired_ini = IniFile(game / INI_NAME)
         repaired_ini.set("Inputs", "EnableFfxInputs", "auto")
-        repaired_ini.set("FSR", "UpscalerIndex", "0")
+        repaired_ini.set("FSR", "UpscalerIndex", "1")
         repaired_ini.save()
         repaired = compat.apply_targets([game], None)
         repaired_ini = IniFile(game / INI_NAME)
@@ -2226,7 +2228,11 @@ def check_compat_profiles():
               and repaired_ini.get("Inputs", "EnableFfxInputs") == "false",
               repaired)
         check("but it leaves the user's upscaler choice alone",
-              repaired_ini.get("FSR", "UpscalerIndex") == "0", repaired_ini.to_dict())
+              repaired_ini.get("FSR", "UpscalerIndex") == "1", repaired_ini.to_dict())
+        full = compat.apply(game, include_upscaler=True)
+        check("a full profile apply puts the FSR 4 default back",
+              full["applied"] and IniFile(game / INI_NAME).get("FSR", "UpscalerIndex") == "0",
+              full)
 
         other = root / "Cyberpunk 2077"
         other.mkdir()
@@ -2247,6 +2253,30 @@ def check_compat_profiles():
         missing = compat.apply_targets([root / "does-not-exist"], None)
         check("a vanished install folder is skipped",
               missing["targets"] == 0 and not missing["applied"], missing)
+
+        # The service applies a new profile revision once, then preserves a
+        # later manual upscaler choice. This is what updates a 0.0.32 install
+        # that was left on FSR 3.1 without requiring a reinstall.
+        service = OptiScalerService(ROOT, root / "settings", root / "runtime",
+                                    root / "home", logging.getLogger("selftest"))
+        service.settings.set("game_targets", {"game": str(game)})
+        reset = IniFile(game / INI_NAME)
+        reset.set("FSR", "UpscalerIndex", "1")
+        reset.set("FSR", "Fsr4GpuSupport", "0")
+        reset.set("FSR", "Fsr4Model", "0")
+        reset.save()
+        first = asyncio.run(service.prime_compat_profiles())
+        upgraded = IniFile(game / INI_NAME)
+        check("a new profile revision restores FSR 4 on plugin start",
+              upgraded.get("FSR", "UpscalerIndex") == "0"
+              and upgraded.get("FSR", "Fsr4GpuSupport") == "4"
+              and upgraded.get("FSR", "Fsr4Model") == "3", first)
+        reset = IniFile(game / INI_NAME)
+        reset.set("FSR", "UpscalerIndex", "1")
+        reset.save()
+        second = asyncio.run(service.prime_compat_profiles())
+        check("a later manual FSR 3.1 fallback is preserved",
+              IniFile(game / INI_NAME).get("FSR", "UpscalerIndex") == "1", second)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

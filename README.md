@@ -82,12 +82,12 @@ for the Xbox Ally X.
   [Steam Deck FSR 4](docs/steam-deck-fsr4.md) for verification, rollback, and limitations.
 - **Per-game compatibility profiles where a default hook would crash.** Star Wars Outlaws
   crashes on OptiScaler's Vulkan overlay (`MenuOverlayVk::CreateSwapchain`) and on the live
-  ASI, and FSR 4 Lite faults inside `FFXFeatureDx12::EvaluateInternal`. An install next to
-  `Outlaws.exe` therefore turns the overlay and ASI loading off, skips the ASI, and selects
-  FSR 3.1 fed by the game's XeSS input; spoofing, fakenvapi and the Agility SDK upgrade are
-  off too. Leave the game's own upscaler on **XeSS**. The profile is keyed by the executable,
-  not the folder, and its crash-safety keys are re-applied when the plugin starts. FSR 4 is
-  still selectable by hand, but it is not the default for this title.
+  ASI, so an install next to `Outlaws.exe` turns the overlay and ASI loading off and skips the
+  ASI. It keeps **FSR 4.1.2 INT8 Lite** (`Fsr4GpuSupport=4`, `Fsr4Model=3`,
+  `UpscalerIndex=0`, watermark on) fed by the game's **XeSS** input; spoofing, fakenvapi and
+  the Agility SDK upgrade are off too. FSR 3.1 is a manual fallback if the FSR 4 path faults.
+  The profile is keyed by the executable, not the folder, and its crash-safety keys are
+  re-applied when the plugin starts.
 - **Changes settings while you play.** A small ASI plugin can apply frame generation, the
   FidelityFX FG version, the upscaler and the FSR 4 model immediately from the Quick Access
   panel — next to what the game actually ended up running and, with frame generation on, both

@@ -38,10 +38,14 @@ PROFILES = (
         # MenuOverlayVk::CreateSwapchain, and the live ASI is another hook into
         # a process that is already fragile here. Both stay off for this title.
         "live_asi": False,
+        # Bumped when a profile's default upscaler changes. The plugin applies
+        # the full profile once for a new revision, then leaves the user's
+        # later upscaler choice alone on subsequent starts.
+        "version": 2,
         "reason": (
-            "The Vulkan overlay and the live ASI crash this title on Wine; "
-            "FSR 4 Lite also faults inside FFXFeatureDx12::EvaluateInternal. "
-            "FSR 3.1 with XeSS input is the stable path."
+            "The Vulkan overlay and the live ASI crash this title on Wine. "
+            "FSR 4 Lite runs with both off on the 2026-11-16 payload; FSR 3.1 "
+            "is the fallback if the FSR 4 path faults again."
         ),
         "settings": {
             "Menu": {
@@ -51,12 +55,13 @@ PROFILES = (
                 "LoadAsiPlugins": "false",
             },
             "FSR": {
-                # FSR 3.1 rather than the FSR 4 Lite preset: the FSR 4 path
-                # has crashed this game even with the overlay and ASI off.
-                "UpscalerIndex": "1",
-                "Fsr4GpuSupport": "0",
-                "Fsr4Model": "0",
-                "Fsr4EnableWatermark": "false",
+                # FSR 4.1.2 INT8 Lite, the combination that produced the
+                # fsr4l-i8 watermark in the successful Outlaws run. The new
+                # 2026-12-04 payload is the one that faulted, not FSR 4 itself.
+                "UpscalerIndex": "0",
+                "Fsr4GpuSupport": "4",
+                "Fsr4Model": "3",
+                "Fsr4EnableWatermark": "true",
                 "FsrAgilitySDKUpgrade": "false",
             },
             "Inputs": {
@@ -108,6 +113,12 @@ def live_asi_allowed(target_dir):
     already crashing; the rest of the plugin keeps working without it.
     """
     return all(profile.get("live_asi", True) for profile in matching(target_dir))
+
+
+def versions(target_dir):
+    """Profile id -> revision for the profiles matching an install folder."""
+    return {profile["id"]: int(profile.get("version", 1))
+            for profile in matching(target_dir)}
 
 
 def apply(target_dir, logger=None, include_upscaler=True):

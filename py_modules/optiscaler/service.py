@@ -117,9 +117,12 @@ class OptiScalerService:
 
         Profiles are written at install time. This catches installs made by an
         older release, so updating the plugin fixes a game that is already set
-        up instead of asking the user to reinstall it. A game with live control
-        attached is skipped: OptiScaler has already read its INI, and writing
-        it under a running game would only be overwritten on exit.
+        up instead of asking the user to reinstall it. A new profile revision
+        applies the full profile once (including its upscaler default); later
+        starts only re-apply the crash-safety keys, leaving a user's explicit
+        upscaler choice alone. A game with live control attached is skipped:
+        OptiScaler has already read its INI, and writing it under a running
+        game would only be overwritten on exit.
         """
         targets = list((self.settings.get("game_targets") or {}).values())
         if not targets:
@@ -127,17 +130,48 @@ class OptiScalerService:
                     "rejected": [], "skipped": []}
 
         def work():
-            usable = []
+            stored = dict(self.settings.get("compat_versions") or {})
+            summary = {"ok": True, "targets": 0, "profiles": [], "applied": [],
+                       "rejected": [], "skipped": []}
+            store_changed = False
             for target in dict.fromkeys(str(target) for target in targets):
                 path = Path(target)
                 if not path.is_dir():
                     continue
                 if live.status(path).get("attached"):
                     continue
-                usable.append(target)
-            return compat.apply_targets(usable, self.log)
+                found = compat.versions(path)
+                if not found:
+                    continue
+                summary["targets"] += 1
+                previous = dict(stored.get(target) or {})
+                full = any(version > int(previous.get(profile_id, 0))
+                           for profile_id, version in found.items())
+                outcome = compat.apply(path, self.log, include_upscaler=full)
+                for key in ("profiles", "applied", "rejected", "skipped"):
+                    summary[key].extend(outcome[key])
+                merged = {**previous, **found}
+                if merged != previous:
+                    stored[target] = merged
+                    store_changed = True
+            if store_changed:
+                self.settings.set("compat_versions", stored)
+            return summary
 
         return await self._run(work)
+
+    async def _remember_compat_versions(self, target_dir):
+        """Record the profile revisions now written into an install."""
+        def work():
+            found = compat.versions(target_dir)
+            if not found:
+                return
+            stored = dict(self.settings.get("compat_versions") or {})
+            key = str(target_dir)
+            stored[key] = {**dict(stored.get(key) or {}), **found}
+            self.settings.set("compat_versions", stored)
+
+        await self._run(work)
 
     # -- status ----------------------------------------------------------
     async def get_status(self):
@@ -668,6 +702,7 @@ class OptiScalerService:
         # usually says nothing about input hooks; if a future revision does,
         # the game's crash fix still wins.
         await self._run(compat.apply, target_dir, self.log)
+        await self._remember_compat_versions(target_dir)
         if game_path:
             await self._run(self.settings.set_target, game_path, target_dir)
             await self.set_auto_mode(game_path, True)
@@ -695,6 +730,7 @@ class OptiScalerService:
         changes = autoplan.setting_changes(plan) + autoplan.framegen_changes(plan)
         written = await self.write_config(target_dir, changes) if changes else {"ok": True}
         await self._run(compat.apply, target_dir, self.log)
+        await self._remember_compat_versions(target_dir)
         if game_path:
             await self.set_auto_mode(game_path, True)
         return {"ok": True, "applied": written.get("applied", []),
@@ -766,6 +802,7 @@ class OptiScalerService:
             # compatibility profile that opts out of the ASI has to keep that
             # switch off, so the profile goes on last.
             await self._run(compat.apply, target_dir, self.log)
+            await self._remember_compat_versions(target_dir)
             return {"ok": True, **result}
         except Exception as exc:  # surfaced verbatim in the UI
             self.log.exception("install failed for %s", target_dir)

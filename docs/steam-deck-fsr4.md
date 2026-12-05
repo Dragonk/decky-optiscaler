@@ -42,10 +42,9 @@ longer exist.
 
 A game that crashes while OptiScaler hooks its FSR 3.1/FidelityFX inputs gets a
 per-executable compatibility profile instead. **Star Wars Outlaws** also turns the
-Vulkan overlay and the live ASI off and selects **FSR 3.1** with the game's XeSS
-input, because FSR 4 Lite faulted inside OptiScaler on that title. Choose **XeSS**
-in the game's own upscaler settings; FSR 4 can still be selected by hand if you
-want to try it.
+Vulkan overlay and the live ASI off, but keeps **FSR 4.1.2 INT8 Lite** fed by the
+game's XeSS input; FSR 3.1 is a manual fallback if the FSR 4 path faults. Choose
+**XeSS** in the game's own upscaler settings.
 
 Both `Fsr4GpuSupport` and `Fsr4Model` can be changed in OptiScaler's own overlay
 while the game runs, without restarting it. `Fsr4Model=3` only works because the

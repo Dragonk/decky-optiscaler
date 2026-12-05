@@ -3,6 +3,26 @@
 Newest first. Each release ships `Decky OptiScaler.zip` for Decky Loader's
 *Install from URL* (Developer mode), and bundles **OptiScaler 10.0.0-pre1** (nightly 2026-11-16).
 
+## [0.0.33] - 2026-12-05
+
+### Fixed
+
+- **Star Wars Outlaws is back on FSR 4.1.2.** The 0.0.32 profile defaulted to
+  FSR 3.1 as an overly cautious fallback. The successful device run used the
+  2026-11-16 payload with FSR 4 Lite (`Fsr4GpuSupport=4`, `Fsr4Model=3`,
+  `UpscalerIndex=0`) and printed `fsr4l-i8 upscale 4.1.2`; that is the default
+  again. The Vulkan overlay, live ASI, FSR 3.1/FidelityFX input hooks,
+  spoofing and fakenvapi stay off, because those were the crash paths. FSR 3.1
+  remains a manual fallback in Basic settings. The FSR 4.1.2 model lives in
+  the bundled FidelityFX DLL, which is unchanged; the payload is the
+  2026-11-16 build because the 2026-12-04 one crashed the game.
+
+### Changed
+
+- **A profile revision applies its upscaler default once.** Updating from
+  0.0.32 switches Outlaws back to FSR 4.1.2 on the next plugin start without a
+  reinstall, while a later manual upscaler choice is preserved.
+
 ## [0.0.32] - 2026-12-05
 
 ### Fixed
