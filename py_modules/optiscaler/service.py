@@ -762,6 +762,10 @@ class OptiScalerService:
                 if not written.get("ok") or not written.get("applied"):
                     result["asi_loading_error"] = written.get(
                         "error", "LoadAsiPlugins could not be written to OptiScaler.ini")
+            # The ASI requirements above switch LoadAsiPlugins on. A game with a
+            # compatibility profile that opts out of the ASI has to keep that
+            # switch off, so the profile goes on last.
+            await self._run(compat.apply, target_dir, self.log)
             return {"ok": True, **result}
         except Exception as exc:  # surfaced verbatim in the UI
             self.log.exception("install failed for %s", target_dir)

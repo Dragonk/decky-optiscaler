@@ -16,7 +16,6 @@ struct Config
     CustomOptional<bool> DisableReactiveMask;
     CustomOptional<float> DlssReactiveMaskBias;
     CustomOptional<bool> LogToFile;
-    CustomOptional<bool> LogD3D12Dred;
     CustomOptional<bool> LogToConsole;
     CustomOptional<bool> LogToDebug;
     CustomOptional<bool> LogToNGX;
@@ -75,11 +74,6 @@ struct Config
     CustomOptional<float> DADepthScale;
     CustomOptional<float> DADepthBias;
     CustomOptional<bool> DAClampOutput;
-    CustomOptional<int32_t> BabaNeuralModel;
-    CustomOptional<float> BabaNeuralEdgeResponse;
-    CustomOptional<int32_t> BabaNeuralDebugView;
-    CustomOptional<int32_t> OptiSharpenModel;
-    CustomOptional<int32_t> OptiSharpenDebugView;
     CustomOptional<bool> MotionSharpnessEnabled;
     CustomOptional<bool> MotionSharpnessDebug;
     CustomOptional<float> MotionSharpness;
@@ -107,8 +101,6 @@ struct Config
     CustomOptional<bool> FpsOverlayShowRatio;
     CustomOptional<bool> FpsOverlayCompactLabels;
     CustomOptional<bool> FpsOverlayHideAverages;
-    CustomOptional<bool> FpsOverlayHideApi;
-    CustomOptional<bool> FpsOverlayHideUpscaler;
     CustomOptional<msvc_string> FpsOverlayRows;
     CustomOptional<uint32_t> FpsOverlayFpsRowType;
     CustomOptional<float> FpsOverlayRowSpacing;
@@ -353,7 +345,6 @@ struct Config
     CustomOptional<bool> FGDLSSGForceDMFG;
     CustomOptional<float> FGDLSSGFramerateTargetDMFG;
     CustomOptional<int32_t> FGFlipMeterInterpolationCount;
-    CustomOptional<float> FGFlipMeterTargetFps;
     CustomOptional<uint32_t> ReprojectionFillMode;
     CustomOptional<float> ReprojectionDepthCutoff;
     CustomOptional<uint32_t> ReprojectionCutoffExpand;
@@ -408,7 +399,6 @@ struct Config
     X(DisableReactiveMask, bool, OPTI_BOOL) \
     X(DlssReactiveMaskBias, float, OPTI_FLOAT) \
     X(LogToFile, bool, OPTI_BOOL) \
-    X(LogD3D12Dred, bool, OPTI_BOOL) \
     X(LogToConsole, bool, OPTI_BOOL) \
     X(LogToDebug, bool, OPTI_BOOL) \
     X(LogToNGX, bool, OPTI_BOOL) \
@@ -467,11 +457,6 @@ struct Config
     X(DADepthScale, float, OPTI_FLOAT) \
     X(DADepthBias, float, OPTI_FLOAT) \
     X(DAClampOutput, bool, OPTI_BOOL) \
-    X(BabaNeuralModel, int32_t, OPTI_I32) \
-    X(BabaNeuralEdgeResponse, float, OPTI_FLOAT) \
-    X(BabaNeuralDebugView, int32_t, OPTI_I32) \
-    X(OptiSharpenModel, int32_t, OPTI_I32) \
-    X(OptiSharpenDebugView, int32_t, OPTI_I32) \
     X(MotionSharpnessEnabled, bool, OPTI_BOOL) \
     X(MotionSharpnessDebug, bool, OPTI_BOOL) \
     X(MotionSharpness, float, OPTI_FLOAT) \
@@ -499,8 +484,6 @@ struct Config
     X(FpsOverlayShowRatio, bool, OPTI_BOOL) \
     X(FpsOverlayCompactLabels, bool, OPTI_BOOL) \
     X(FpsOverlayHideAverages, bool, OPTI_BOOL) \
-    X(FpsOverlayHideApi, bool, OPTI_BOOL) \
-    X(FpsOverlayHideUpscaler, bool, OPTI_BOOL) \
     X(FpsOverlayRows, msvc_string, OPTI_STR) \
     X(FpsOverlayFpsRowType, uint32_t, OPTI_U32) \
     X(FpsOverlayRowSpacing, float, OPTI_FLOAT) \
@@ -745,7 +728,6 @@ struct Config
     X(FGDLSSGForceDMFG, bool, OPTI_BOOL) \
     X(FGDLSSGFramerateTargetDMFG, float, OPTI_FLOAT) \
     X(FGFlipMeterInterpolationCount, int32_t, OPTI_I32) \
-    X(FGFlipMeterTargetFps, float, OPTI_FLOAT) \
     X(ReprojectionFillMode, uint32_t, OPTI_U32) \
     X(ReprojectionDepthCutoff, float, OPTI_FLOAT) \
     X(ReprojectionCutoffExpand, uint32_t, OPTI_U32) \

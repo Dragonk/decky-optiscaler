@@ -3,12 +3,18 @@
 OPTISCALER_VERSION = "10.0.0-pre1"
 # The OptiScaler build the live-control memory mirror is generated against;
 # a game running any other build loads the plugin but cannot attach.
-LIVE_CONTROL_COMMIT = "9e0e8b71"
+LIVE_CONTROL_COMMIT = "1e568bb3"
 PAYLOAD_ARCHIVE = "OptiScaler-10.0.0-pre1.7z"
-# The nightly build of 2026-12-04, pinned by hash: same version tag, newer
+# The nightly build of 2026-11-16, pinned by hash: same version tag, newer
 # tree, FidelityFX SDK 4.1.2 with the INT8/INT8 Lite models. CI fetches it.
-PAYLOAD_URL = "https://github.com/optiscaler/OptiScaler-nightly/releases/download/nightly-20261204/OptiScaler_v10.0.0-pre1_20261204_9e0e8b71.7z"
-PAYLOAD_SHA256 = "ec3cb32417ce7538708c0cc073efea0bb62e5da9d1b5b7d3a679363a6ed4889f"
+#
+# Deliberately not the 2026-12-04 nightly (9e0e8b71): that build crashes
+# Star Wars Outlaws inside FFXFeatureDx12::EvaluateInternal even with the
+# overlay and live ASI off (page fault writing to null+0xc in OptiScaler.dll),
+# while 2026-11-16 runs the same game with FSR 3.1 and the overlay off. A
+# payload the plugin cannot make stable is worse than one release behind.
+PAYLOAD_URL = "https://github.com/optiscaler/OptiScaler-nightly/releases/download/nightly-20261116/OptiScaler_v10.0.0-pre1_20261116.7z"
+PAYLOAD_SHA256 = "6cd5704b47ff883666df7fec80ce55d113ecc1097a1db5caa3a1058bc007c2d0"
 
 INI_NAME = "OptiScaler.ini"
 LOG_NAME = "OptiScaler.log"

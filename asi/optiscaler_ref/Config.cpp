@@ -75,7 +75,7 @@ bool Config::Reload(std::filesystem::path iniPath)
                     upscaler.set_from_config(value);
             };
 
-            readUpscaler("Dx11Upscaler", CodeToEnum<Upscaler>, Dx11Upscaler, CustomUpscalerDx11);
+            readUpscaler("Dx11Upscaler", CodeToUpscaler, Dx11Upscaler, CustomUpscalerDx11);
             readUpscaler("Dx12Upscaler", CodeToUpscalerFfx, Dx12Upscaler, CustomUpscaler);
             readUpscaler("VulkanUpscaler", CodeToUpscalerFfx, VulkanUpscaler, CustomUpscalerVk);
 
@@ -107,11 +107,21 @@ bool Config::Reload(std::filesystem::path iniPath)
             if (auto FGNvngxReplacementString = readString("FrameGen", "FGNvngxReplacement");
                 canUseNvngxReplacement && FGNvngxReplacementString.has_value())
             {
-                auto replacement = CodeToEnum<enum FGNvngxReplacement>(FGNvngxReplacementString.value());
-                FGNvngxReplacement.set_from_config(replacement);
-
-                if (replacement == FGNvngxReplacement::Custom)
+                if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "none") == 0)
+                    FGNvngxReplacement.set_from_config(FGNvngxReplacement::None);
+                else if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "nukems") == 0)
+                    FGNvngxReplacement.set_from_config(FGNvngxReplacement::Nukems);
+                else if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "arturs") == 0)
+                    FGNvngxReplacement.set_from_config(FGNvngxReplacement::Arturs);
+                else if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "ffx") == 0)
+                    FGNvngxReplacement.set_from_config(FGNvngxReplacement::FFX);
+                else if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "combo") == 0)
+                    FGNvngxReplacement.set_from_config(FGNvngxReplacement::Combo);
+                else
+                {
+                    FGNvngxReplacement.set_from_config(FGNvngxReplacement::Custom);
                     State::Instance().fgNvngxCustom = FGNvngxReplacementString.value();
+                }
             }
 
             if (auto forceXell = readBool("fakenvapi", "ForceXeLL"); forceXell.has_value() && forceXell.value())
@@ -244,10 +254,6 @@ bool Config::Reload(std::filesystem::path iniPath)
             if (FGFlipMeterInterpolationCount.has_value() &&
                 (FGFlipMeterInterpolationCount.value() < 1 || FGFlipMeterInterpolationCount.value() > 5))
                 FGFlipMeterInterpolationCount.reset();
-
-            FGFlipMeterTargetFps.set_from_config(readFloat("FlipMeter", "TargetFps"));
-            if (FGFlipMeterTargetFps.has_value() && FGFlipMeterTargetFps.value() < 0.0f)
-                FGFlipMeterTargetFps.reset();
         }
 
         {
@@ -451,7 +457,6 @@ bool Config::Reload(std::filesystem::path iniPath)
         // Logging
         {
             LogToFile.set_from_config(readBool("Log", "LogToFile"));
-            LogD3D12Dred.set_from_config(readBool("Log", "D3D12DRED"));
             LogLevel.set_from_config(readInt("Log", "LogLevel"));
             LogToConsole.set_from_config(readBool("Log", "LogToConsole"));
             LogToDebug.set_from_config(readBool("Log", "LogToDebug"));
@@ -578,21 +583,6 @@ bool Config::Reload(std::filesystem::path iniPath)
             DADepthScale.set_from_config(readFloat("CAS", "DADepthScale"));
             DADepthBias.set_from_config(readFloat("CAS", "DADepthBias"));
             DAClampOutput.set_from_config(readBool("CAS", "DAClampOutput"));
-
-            if (auto setting = readInt("CAS", "BabaModel"); setting.has_value())
-                BabaNeuralModel.set_from_config(std::clamp(setting.value(), 0, 1));
-
-            if (auto setting = readFloat("CAS", "BabaEdgeResponse"); setting.has_value())
-                BabaNeuralEdgeResponse.set_from_config(std::clamp(setting.value(), -1.0f, 1.0f));
-
-            if (auto setting = readInt("CAS", "BabaDebugView"); setting.has_value())
-                BabaNeuralDebugView.set_from_config(std::clamp(setting.value(), 0, 2));
-
-            if (auto setting = readInt("CAS", "OptiSharpenModel"); setting.has_value())
-                OptiSharpenModel.set_from_config(std::clamp(setting.value(), 0, 3));
-
-            if (auto setting = readInt("CAS", "OptiSharpenDebugView"); setting.has_value())
-                OptiSharpenDebugView.set_from_config(std::clamp(setting.value(), 0, 2));
 
             MotionSharpnessDebug.set_from_config(readBool("CAS", "SharpenerDebug"));
         }
@@ -992,8 +982,7 @@ static const OverlayIniKey overlayIniKeys[] = {
     { "FpsOverlayGraphColor", OverlayValueType::Color },  { "FpsOverlayBGColor", OverlayValueType::Color },
     { "FpsOverlayShadow", OverlayValueType::Index },      { "FpsOverlayShadowStrength", OverlayValueType::Float },
     { "FpsOverlayShadowColor", OverlayValueType::Color }, { "FpsOverlayRounding", OverlayValueType::Float },
-    { "FpsOverlayHideAverages", OverlayValueType::Bool }, { "FpsOverlayHideApi", OverlayValueType::Bool },
-    { "FpsOverlayHideUpscaler", OverlayValueType::Bool },
+    { "FpsOverlayHideAverages", OverlayValueType::Bool },
 };
 
 void Config::ReadOverlaySettings(bool assign)
@@ -1025,8 +1014,6 @@ void Config::ReadOverlaySettings(bool assign)
     apply(FpsOverlayShowRatio, readBool("Menu", "FpsOverlayShowRatio"));
     apply(FpsOverlayCompactLabels, readBool("Menu", "FpsOverlayCompactLabels"));
     apply(FpsOverlayHideAverages, readBool("Menu", "FpsOverlayHideAverages"));
-    apply(FpsOverlayHideApi, readBool("Menu", "FpsOverlayHideApi"));
-    apply(FpsOverlayHideUpscaler, readBool("Menu", "FpsOverlayHideUpscaler"));
     apply(FpsOverlayRows, readString("Menu", "FpsOverlayRows", true));
     apply(FpsOverlayFpsRowType, readIndex("FpsOverlayFpsRow", FpsOverlayFpsRow_COUNT)
                                     .transform([](uint32_t value) { return (FpsOverlayFpsRow) value; }));
@@ -1062,8 +1049,6 @@ void Config::WriteOverlaySettings()
     ini.SetValue("Menu", "FpsOverlayShowRatio", GetBoolValue(FpsOverlayShowRatio.value_for_config()).c_str());
     ini.SetValue("Menu", "FpsOverlayCompactLabels", GetBoolValue(FpsOverlayCompactLabels.value_for_config()).c_str());
     ini.SetValue("Menu", "FpsOverlayHideAverages", GetBoolValue(FpsOverlayHideAverages.value_for_config()).c_str());
-    ini.SetValue("Menu", "FpsOverlayHideApi", GetBoolValue(FpsOverlayHideApi.value_for_config()).c_str());
-    ini.SetValue("Menu", "FpsOverlayHideUpscaler", GetBoolValue(FpsOverlayHideUpscaler.value_for_config()).c_str());
     ini.SetValue("Menu", "FpsOverlayRows", FpsOverlayRows.value_for_config_or("auto").c_str());
     ini.SetValue("Menu", "FpsOverlayFpsRow", GetIntValue(FpsOverlayFpsRowType.value_for_config()).c_str());
     ini.SetValue("Menu", "FpsOverlayRowSpacing", GetFloatValue(FpsOverlayRowSpacing.value_for_config()).c_str());
@@ -1377,7 +1362,7 @@ bool Config::SaveIni()
             }
 
             std::string value = upscaler
-                                    .transform(EnumToCode<Upscaler>) // Turn enum into string
+                                    .transform(UpscalerToCode) // Turn enum into string
                                     .value_or("auto");
 
             ini.SetValue("Upscalers", key, value.c_str());
@@ -1388,7 +1373,7 @@ bool Config::SaveIni()
         SaveUpscaler("VulkanUpscaler", Instance()->VulkanUpscaler, Instance()->CustomUpscalerVk);
 
         if (auto regular = Instance()->RRRegularUpscaler.value_for_config(); regular.has_value())
-            ini.SetValue("Upscalers", "RRUpscaler", EnumToCode(regular.value()).c_str());
+            ini.SetValue("Upscalers", "RRUpscaler", UpscalerToCode(regular.value()).c_str());
         else
             ini.SetValue("Upscalers", "RRUpscaler", Instance()->CustomRRUpscaler.value_for_config_or("auto").c_str());
 
@@ -1413,10 +1398,18 @@ bool Config::SaveIni()
         if (auto FGNvngxReplacementHeld = Instance()->FGNvngxReplacement.value_for_config();
             FGNvngxReplacementHeld.has_value())
         {
-            if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::Custom)
+            if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::None)
+                FGNvngxReplacementString = "None";
+            else if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::Nukems)
+                FGNvngxReplacementString = "Nukems";
+            else if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::Arturs)
+                FGNvngxReplacementString = "Arturs";
+            else if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::FFX)
+                FGNvngxReplacementString = "FFX";
+            else if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::Combo)
+                FGNvngxReplacementString = "Combo";
+            else if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::Custom)
                 FGNvngxReplacementString = State::Instance().fgNvngxCustom;
-            else
-                FGNvngxReplacementString = EnumToCode(FGNvngxReplacementHeld.value());
         }
         ini.SetValue("FrameGen", "FGNvngxReplacement", FGNvngxReplacementString.c_str());
 
@@ -1512,8 +1505,6 @@ bool Config::SaveIni()
     {
         ini.SetValue("FlipMeter", "InterpolationCount",
                      GetIntValue(Instance()->FGFlipMeterInterpolationCount.value_for_config()).c_str());
-        ini.SetValue("FlipMeter", "TargetFps",
-                     GetFloatValue(Instance()->FGFlipMeterTargetFps.value_for_config()).c_str());
     }
 
     {
@@ -1767,14 +1758,6 @@ bool Config::SaveIni()
         ini.SetValue("CAS", "DADepthBias", GetFloatValue(Instance()->DADepthBias.value_for_config()).c_str());
         ini.SetValue("CAS", "DAClampOutput", GetBoolValue(Instance()->DAClampOutput.value_for_config()).c_str());
 
-        ini.SetValue("CAS", "BabaModel", GetIntValue(Instance()->BabaNeuralModel.value_for_config()).c_str());
-        ini.SetValue("CAS", "BabaEdgeResponse",
-                     GetFloatValue(Instance()->BabaNeuralEdgeResponse.value_for_config()).c_str());
-        ini.SetValue("CAS", "BabaDebugView", GetIntValue(Instance()->BabaNeuralDebugView.value_for_config()).c_str());
-        ini.SetValue("CAS", "OptiSharpenModel", GetIntValue(Instance()->OptiSharpenModel.value_for_config()).c_str());
-        ini.SetValue("CAS", "OptiSharpenDebugView",
-                     GetIntValue(Instance()->OptiSharpenDebugView.value_for_config()).c_str());
-
         ini.SetValue("CAS", "SharpenerDebug",
                      GetBoolValue(Instance()->MotionSharpnessDebug.value_for_config()).c_str());
     }
@@ -1979,7 +1962,6 @@ bool Config::SaveIni()
     // Logging
     {
         ini.SetValue("Log", "LogToFile", GetBoolValue(Instance()->LogToFile.value_for_config()).c_str());
-        ini.SetValue("Log", "D3D12DRED", GetBoolValue(Instance()->LogD3D12Dred.value_for_config()).c_str());
         ini.SetValue("Log", "LogLevel", GetIntValue(Instance()->LogLevel.value_for_config()).c_str());
         ini.SetValue("Log", "LogToConsole", GetBoolValue(Instance()->LogToConsole.value_for_config()).c_str());
         ini.SetValue("Log", "LogToDebug", GetBoolValue(Instance()->LogToDebug.value_for_config()).c_str());

@@ -752,7 +752,7 @@ def install(target_dir, payload_root, filename=DEFAULT_PROXY, preserve_ini=True,
     # The live-control plugin: an .asi OptiScaler loads into the game process so
     # frame generation and the upscaler can be changed without a restart.
     live_result = {"installed": False, "error": None}
-    if live_asi:
+    if live_asi and compat.live_asi_allowed(target):
         outcome = live.install_asi(target, live_asi, logger)
         if outcome.get("ok"):
             live_result["installed"] = True
@@ -761,6 +761,12 @@ def install(target_dir, payload_root, filename=DEFAULT_PROXY, preserve_ini=True,
             live_result["error"] = outcome.get("error")
             if logger:
                 logger.warning("live control unavailable: %s", outcome.get("error"))
+    elif live_asi:
+        # A compatibility profile can opt this game out of the ASI. Remove the
+        # copy an earlier release installed; LoadAsiPlugins=false also stops it
+        # loading, but leaving a crashing hook on disk is not a fix.
+        live.remove_asi(target, logger)
+        live_result["skipped"] = "disabled by compatibility profile"
 
     # OptiPatcher: an optional ASI from the OptiScaler project. Some games
     # (Red Dead Redemption 2 among them) need it to expose their DLSS inputs.

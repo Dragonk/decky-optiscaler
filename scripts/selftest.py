@@ -2137,12 +2137,13 @@ def check_optipatcher():
 
 
 def check_compat_profiles():
-    """A game that crashes on FSR 3.1/FFX input hooks gets its profile written.
+    """A game that crashes on OptiScaler's hooks gets its stable profile.
 
-    The failure this covers is a crash before the first frame, so it cannot be
-    found by reading the ini after a successful run. The values have to be in
-    the file before the game starts, and they have to survive the FSR 4 preset
-    that runs on every install.
+    The Outlaws diagnosis showed two independent crash paths: the Vulkan
+    overlay's swapchain and the live ASI. FSR 4 Lite also faulted inside
+    FFXFeatureDx12::EvaluateInternal, while FSR 3.1 with XeSS input ran. The
+    profile therefore has to turn all three off at install time, survive the
+    FSR 4 preset, and skip installing the ASI altogether.
     """
     import tempfile
 
@@ -2155,22 +2156,41 @@ def check_compat_profiles():
         (payload / INI_NAME).write_text(
             "[Upscalers]\nDx12Upscaler=auto\n"
             "[FSR]\nFsr4GpuSupport=auto\nFsr4Model=auto\nUpscalerIndex=auto\n"
-            "FsrAgilitySDKUpgrade=auto\n"
+            "Fsr4EnableWatermark=auto\nFsrAgilitySDKUpgrade=auto\n"
+            "[Menu]\nOverlayMenu=auto\n"
+            "[Plugins]\nLoadAsiPlugins=auto\n"
             "[Inputs]\nEnableFfxInputs=auto\nUseFfxInputs=auto\n"
             "EnableFsr3Inputs=auto\nUseFsr3Inputs=auto\nEnableXeSSInputs=auto\n"
             "[Spoofing]\nStreamlineSpoofing=auto\nDxgi=auto\n"
             "[fakenvapi]\nUseFakenvapi=auto\n",
             encoding="utf-8",
         )
+        live_asi = root / "fake.asi"
+        live_asi.write_bytes(b"MZ fake live ASI")
 
         game = root / "Star Wars Outlaws"
         game.mkdir()
         (game / "Outlaws.exe").write_bytes(b"MZ")
-        result = installer.install(str(game), str(payload), "dxgi.dll", False)
+        result = installer.install(str(game), str(payload), "dxgi.dll", False,
+                                   None, str(live_asi))
         ini = IniFile(game / INI_NAME)
 
         check("the Outlaws executable selects its profile",
               result["compat"]["profiles"] == ["star-wars-outlaws"], result["compat"])
+        check("the Vulkan overlay is turned off",
+              ini.get("Menu", "OverlayMenu") == "false", ini.to_dict())
+        check("the live ASI is not installed",
+              not result["live"]["installed"]
+              and result["live"].get("skipped") == "disabled by compatibility profile"
+              and not (game / "OptiScaler" / "plugins" / "decky_optiscaler_live.asi").exists(),
+              result["live"])
+        check("and ASI loading stays off",
+              ini.get("Plugins", "LoadAsiPlugins") == "false", ini.to_dict())
+        check("FSR 3.1 is selected instead of the unstable FSR 4 path",
+              ini.get("FSR", "UpscalerIndex") == "1"
+              and ini.get("FSR", "Fsr4GpuSupport") == "0"
+              and ini.get("FSR", "Fsr4Model") == "0"
+              and ini.get("FSR", "Fsr4EnableWatermark") == "false", ini.to_dict())
         check("FSR 3.1/FidelityFX input hooking is turned off",
               ini.get("Inputs", "EnableFfxInputs") == "false"
               and ini.get("Inputs", "UseFfxInputs") == "false"
@@ -2184,39 +2204,45 @@ def check_compat_profiles():
               and ini.get("fakenvapi", "UseFakenvapi") == "false", ini.to_dict())
         check("the new Agility SDK folder stays inactive",
               ini.get("FSR", "FsrAgilitySDKUpgrade") == "false", ini.to_dict())
-        check("the FSR 4 output preset is still applied",
-              ini.get("Upscalers", "Dx12Upscaler") == "ffx"
-              and ini.get("FSR", "Fsr4GpuSupport") == "4"
-              and ini.get("FSR", "Fsr4Model") == "3"
-              and ini.get("FSR", "UpscalerIndex") == "0", ini.to_dict())
+        check("the FidelityFX backend is still the one carrying FSR 3.1",
+              ini.get("Upscalers", "Dx12Upscaler") == "ffx", ini.to_dict())
 
         again = compat.apply(game)
         check("running the profile again changes nothing",
               again["profiles"] == ["star-wars-outlaws"] and not again["applied"],
               again)
 
-        # This is what the plugin start does for an install an older release
-        # made: the profile was never written, so the repair has to add it.
+        # The upscaler belongs to the user after install. A start-up repair may
+        # put the crash-safety keys back, but it must not undo a deliberate
+        # switch to FSR 4 in the UI.
         repaired_ini = IniFile(game / INI_NAME)
         repaired_ini.set("Inputs", "EnableFfxInputs", "auto")
+        repaired_ini.set("FSR", "UpscalerIndex", "0")
         repaired_ini.save()
         repaired = compat.apply_targets([game], None)
-        check("a start-up repair puts a missing profile value back",
+        repaired_ini = IniFile(game / INI_NAME)
+        check("a start-up repair puts a missing crash-safety value back",
               any(item["key"] == "EnableFfxInputs" for item in repaired["applied"])
-              and IniFile(game / INI_NAME).get("Inputs", "EnableFfxInputs") == "false",
+              and repaired_ini.get("Inputs", "EnableFfxInputs") == "false",
               repaired)
+        check("but it leaves the user's upscaler choice alone",
+              repaired_ini.get("FSR", "UpscalerIndex") == "0", repaired_ini.to_dict())
 
         other = root / "Cyberpunk 2077"
         other.mkdir()
         (other / "Cyberpunk2077.exe").write_bytes(b"MZ")
-        other_result = installer.install(str(other), str(payload), "dxgi.dll", False)
+        other_result = installer.install(str(other), str(payload), "dxgi.dll", False,
+                                        None, str(live_asi))
         other_ini = IniFile(other / INI_NAME)
         check("another game keeps the default input hooks",
               not other_result["compat"]["profiles"]
               and other_ini.get("Inputs", "EnableFfxInputs") == "auto",
               other_result["compat"])
         check("and still gets the FSR 4 preset",
-              other_ini.get("FSR", "Fsr4GpuSupport") == "4", other_ini.to_dict())
+              other_ini.get("FSR", "Fsr4GpuSupport") == "4"
+              and other_ini.get("FSR", "UpscalerIndex") == "0", other_ini.to_dict())
+        check("and keeps the live ASI",
+              other_result["live"]["installed"], other_result["live"])
 
         missing = compat.apply_targets([root / "does-not-exist"], None)
         check("a vanished install folder is skipped",
@@ -2631,14 +2657,13 @@ def check_asi_state_layout():
     check("lastFGFrameTime is still timed in the frame-generation hook",
           "state.lastFGFrameTime = ftDelta;" in fg_hooks
           and "_lastFGFrameTime = now;" in fg_hooks)
-    # OptiScaler's own overlay now reports the base frame rate it measures
-    # alongside the generated one, instead of deriving it from the frame-count
-    # ratio. The plugin's own live channel still reads presentFrameTime /
+    # OptiScaler's own overlay reports the frame rate it derives from the frame
+    # time. The plugin's live channel reads presentFrameTime /
     # lastFGFrameTime, which the hook writers below still provide.
     menu = (ROOT / "asi" / "optiscaler_ref" / "menu_common.cpp").read_text(encoding="utf-8")
     check("the overlay still shows one rate next to the measured base rate",
-          "1000.0 / shown.baseFrameTime" in menu
-          and "shown.frameRate" in menu)
+          "shown.frameRate" in menu
+          and "1000.0 / shown.averageFrameTime" in menu)
 
 
 def check_xodus_chain_probe():

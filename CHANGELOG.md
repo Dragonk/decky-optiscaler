@@ -1,7 +1,38 @@
 # Changelog
 
 Newest first. Each release ships `Decky OptiScaler.zip` for Decky Loader's
-*Install from URL* (Developer mode), and bundles **OptiScaler 10.0.0-pre1** (nightly 2026-12-04).
+*Install from URL* (Developer mode), and bundles **OptiScaler 10.0.0-pre1** (nightly 2026-11-16).
+
+## [0.0.32] - 2026-12-05
+
+### Fixed
+
+- **The bundled OptiScaler is back on the 2026-11-16 nightly (`1e568bb3`).**
+  The 2026-12-04 nightly (`9e0e8b71`) crashes Star Wars Outlaws inside
+  `FFXFeatureDx12::EvaluateInternal` — a page fault writing to `null+0xc` at
+  `OptiScaler.dll+0x307DA2` — even with `OverlayMenu=false`. The previous
+  nightly runs the same game with FSR 3.1 and the overlay off. The launcher and
+  path fixes from 0.0.30 stay; only the payload and its matching live-control
+  mirror are rolled back.
+- **The Star Wars Outlaws profile now matches what the device diagnosis
+  proved.** `Outlaws.exe` gets `Menu.OverlayMenu=false` (the Vulkan overlay
+  crashed at `MenuOverlayVk::CreateSwapchain`), `Plugins.LoadAsiPlugins=false`
+  and no live ASI installed (the ASI is another crashing hook), and FSR 3.1
+  instead of FSR 4 Lite (`UpscalerIndex=1`, `Fsr4GpuSupport=0`, `Fsr4Model=0`,
+  watermark off). XeSS input stays on; FSR 3.1/FidelityFX input hooks,
+  spoofing, fakenvapi and the Agility SDK upgrade stay off. Set the game's
+  upscaler to **XeSS**.
+
+### Changed
+
+- **A start-up repair no longer resets the user's upscaler choice.** It still
+  re-applies the crash-safety keys (overlay, ASI loading, input hooks,
+  spoofing), so choosing FSR 4 manually in the UI survives a plugin restart;
+  the FSR 3.1 default is written once at install.
+- **The live-control ASI and generated schema/headers match `1e568bb3` again.**
+  Live control is deliberately unavailable for Outlaws because its profile
+  skips the ASI; every other game keeps it. Reinstall OptiScaler for games set
+  up by 0.0.30/0.0.31 so the reverted payload is copied into the game folder.
 
 ## [0.0.31] - 2026-12-05
 

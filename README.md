@@ -9,7 +9,7 @@ configures [OptiScaler](https://github.com/optiscaler/OptiScaler) per game from 
 OptiScaler's settings, with a gamepad. The ones OptiScaler can change on the fly apply to the
 running game; the rest say plainly that they take effect on the next launch.
 
-OptiScaler v10.0.0-pre1 (nightly 2026-12-04) is bundled, together with the FidelityFX SDK
+OptiScaler v10.0.0-pre1 (nightly 2026-11-16) is bundled, together with the FidelityFX SDK
 4.1.2 upscalers it reads (`amd_fidelityfx_upscaler_dx12.dll` and
 `amd_fidelityfx_upscaler_vk.dll`, carrying the FSR 4 and FSR 4 INT8-Lite models), so
 installing works offline and every game gets the same build.
@@ -81,12 +81,13 @@ for the Xbox Ally X.
   them; **FSR 4** is the native-detection choice for RDNA 3/4. See
   [Steam Deck FSR 4](docs/steam-deck-fsr4.md) for verification, rollback, and limitations.
 - **Per-game compatibility profiles where a default hook would crash.** Star Wars Outlaws
-  crashes while OptiScaler is hooking its FSR 3.1/FidelityFX inputs, so an install next to
-  `Outlaws.exe` turns those hooks off and feeds the same FSR 4 output from the game's XeSS input;
-  spoofing, fakenvapi and the Agility SDK upgrade are left off too. Leave the game's own upscaler
-  on **XeSS** — OptiScaler takes that input and outputs FSR 4. The profile is keyed by the
-  executable, not the folder, is written at install time, and is re-applied when the plugin
-  starts so an existing install is repaired by updating the plugin.
+  crashes on OptiScaler's Vulkan overlay (`MenuOverlayVk::CreateSwapchain`) and on the live
+  ASI, and FSR 4 Lite faults inside `FFXFeatureDx12::EvaluateInternal`. An install next to
+  `Outlaws.exe` therefore turns the overlay and ASI loading off, skips the ASI, and selects
+  FSR 3.1 fed by the game's XeSS input; spoofing, fakenvapi and the Agility SDK upgrade are
+  off too. Leave the game's own upscaler on **XeSS**. The profile is keyed by the executable,
+  not the folder, and its crash-safety keys are re-applied when the plugin starts. FSR 4 is
+  still selectable by hand, but it is not the default for this title.
 - **Changes settings while you play.** A small ASI plugin can apply frame generation, the
   FidelityFX FG version, the upscaler and the FSR 4 model immediately from the Quick Access
   panel — next to what the game actually ended up running and, with frame generation on, both

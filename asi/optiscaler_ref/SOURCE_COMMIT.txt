@@ -1,8 +1,8 @@
-9e0e8b718349e7bf2ea01540db07bc8a1043e744
+1e568bb3df081988416b8aa85fa4efe0b22c58cf
 
-Tag:      v10.0.0-pre1 (the shipped nightly 20261204 runtime is built from this lineage)
-Date:     2026-12-04
-Source:   https://github.com/optiscaler/OptiScaler/tree/9e0e8b718349e7bf2ea01540db07bc8a1043e744/OptiScaler
+Tag:      v10.0.0-pre1 (the shipped nightly 20261116 runtime is built from this lineage)
+Date:     2026-11-16
+Source:   https://github.com/optiscaler/OptiScaler/tree/1e568bb3df081988416b8aa85fa4efe0b22c58cf/OptiScaler
 
 The nightly tree moves files against the v10.0.0-pre1 tag: the vendored
 reference files live at OptiScaler/hooks/FG_Hooks.cpp,
@@ -72,18 +72,3 @@ menu/PresentRateMeter.h): 208 bytes between dlssgLastSetMode and
 dlssgInputGameEnabled, so every member the state_tail mirror reaches moved by
 that much and the frame intervals sit 208 bytes further in (the static_asserts
 in asi/live.cpp pin the new offsets).
-
-The 20261204 nightly touches the Config layout again: LogD3D12Dred sits just
-after LogToFile, the BaBa neural sharpening / OptiSharpen fields follow
-DAClampOutput, the overlay gains FpsOverlayHideApi and FpsOverlayHideUpscaler,
-and the flip-meter gains FGFlipMeterTargetFps. Those insertions move every
-mirrored offset after them, which is why bin/decky_optiscaler_live.asi is
-rebuilt from the regenerated config_mirror.h rather than carried over.
-
-State::creatingVulkanInstance is a new inline thread_local beside the existing
-device-creation flag. Inline statics are not instance members, so State's
-layout — and the hand-written state_tail mirror in asi/live.cpp — is unchanged.
-menu_common.cpp's overlay now reports the base frame rate it measures
-(ctx.baseFrameTimeMs) instead of deriving it from the interpolation count;
-wrapped_swapchain.cpp and FG_Hooks.cpp still write presentFrameTime,
-frameCount and lastFGFrameTime, so the live channel keeps working.
