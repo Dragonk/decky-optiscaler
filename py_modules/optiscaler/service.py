@@ -5,7 +5,7 @@ import os
 import time
 from pathlib import Path
 
-from . import autoplan, fsr4build, installer, live, launchers, monitor, reframework, steam
+from . import autoplan, compat, fsr4build, installer, live, launchers, monitor, reframework, steam
 from .constants import (
     DEFAULT_PROXY,
     INI_NAME,
@@ -111,6 +111,33 @@ class OptiScalerService:
     def prime_wiki(self):
         """Called at plugin start, so the list is current before it is asked for."""
         self.refresh_wiki_if_stale()
+
+    async def prime_compat_profiles(self):
+        """Repair managed installs whose game needs a compatibility profile.
+
+        Profiles are written at install time. This catches installs made by an
+        older release, so updating the plugin fixes a game that is already set
+        up instead of asking the user to reinstall it. A game with live control
+        attached is skipped: OptiScaler has already read its INI, and writing
+        it under a running game would only be overwritten on exit.
+        """
+        targets = list((self.settings.get("game_targets") or {}).values())
+        if not targets:
+            return {"ok": True, "targets": 0, "profiles": [], "applied": [],
+                    "rejected": [], "skipped": []}
+
+        def work():
+            usable = []
+            for target in dict.fromkeys(str(target) for target in targets):
+                path = Path(target)
+                if not path.is_dir():
+                    continue
+                if live.status(path).get("attached"):
+                    continue
+                usable.append(target)
+            return compat.apply_targets(usable, self.log)
+
+        return await self._run(work)
 
     # -- status ----------------------------------------------------------
     async def get_status(self):
@@ -637,6 +664,10 @@ class OptiScalerService:
 
         changes = autoplan.setting_changes(plan) + autoplan.framegen_changes(plan)
         written = await self.write_config(target_dir, changes) if changes else {"applied": []}
+        # The profile is authoritative for the keys it names. A wiki plan
+        # usually says nothing about input hooks; if a future revision does,
+        # the game's crash fix still wins.
+        await self._run(compat.apply, target_dir, self.log)
         if game_path:
             await self._run(self.settings.set_target, game_path, target_dir)
             await self.set_auto_mode(game_path, True)
@@ -663,6 +694,7 @@ class OptiScalerService:
                     **planned}
         changes = autoplan.setting_changes(plan) + autoplan.framegen_changes(plan)
         written = await self.write_config(target_dir, changes) if changes else {"ok": True}
+        await self._run(compat.apply, target_dir, self.log)
         if game_path:
             await self.set_auto_mode(game_path, True)
         return {"ok": True, "applied": written.get("applied", []),
@@ -824,6 +856,9 @@ class OptiScalerService:
                 import shutil
                 destination = Path(target_dir) / INI_NAME
                 shutil.copy2(payload_root / INI_NAME, destination)
+                # Resetting to the stock ini also drops the game's crash fix;
+                # put it back so "reset settings" cannot make a game unusable.
+                compat.apply(Path(target_dir), self.log)
                 return {"ok": True, "path": str(destination)}
 
             async with self._mutation_lock:

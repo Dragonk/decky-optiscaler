@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "py_modules"))
 
 from optiscaler.service import OptiScalerService  # noqa: E402
 from optiscaler import installer  # noqa: E402
+from optiscaler import compat  # noqa: E402
 from optiscaler.inifile import IniFile  # noqa: E402
 from optiscaler.constants import COMPAT_CACHE_TTL, INI_NAME  # noqa: E402
 
@@ -2135,6 +2136,95 @@ def check_optipatcher():
         shutil.rmtree(root, ignore_errors=True)
 
 
+def check_compat_profiles():
+    """A game that crashes on FSR 3.1/FFX input hooks gets its profile written.
+
+    The failure this covers is a crash before the first frame, so it cannot be
+    found by reading the ini after a successful run. The values have to be in
+    the file before the game starts, and they have to survive the FSR 4 preset
+    that runs on every install.
+    """
+    import tempfile
+
+    print("\nCompatibility profiles")
+    root = Path(tempfile.mkdtemp(prefix="optiscaler-compat-"))
+    try:
+        payload = root / "payload"
+        payload.mkdir()
+        (payload / "OptiScaler.dll").write_bytes(b"OptiScaler" + b"\0" * (5 << 20))
+        (payload / INI_NAME).write_text(
+            "[Upscalers]\nDx12Upscaler=auto\n"
+            "[FSR]\nFsr4GpuSupport=auto\nFsr4Model=auto\nUpscalerIndex=auto\n"
+            "FsrAgilitySDKUpgrade=auto\n"
+            "[Inputs]\nEnableFfxInputs=auto\nUseFfxInputs=auto\n"
+            "EnableFsr3Inputs=auto\nUseFsr3Inputs=auto\nEnableXeSSInputs=auto\n"
+            "[Spoofing]\nStreamlineSpoofing=auto\nDxgi=auto\n"
+            "[fakenvapi]\nUseFakenvapi=auto\n",
+            encoding="utf-8",
+        )
+
+        game = root / "Star Wars Outlaws"
+        game.mkdir()
+        (game / "Outlaws.exe").write_bytes(b"MZ")
+        result = installer.install(str(game), str(payload), "dxgi.dll", False)
+        ini = IniFile(game / INI_NAME)
+
+        check("the Outlaws executable selects its profile",
+              result["compat"]["profiles"] == ["star-wars-outlaws"], result["compat"])
+        check("FSR 3.1/FidelityFX input hooking is turned off",
+              ini.get("Inputs", "EnableFfxInputs") == "false"
+              and ini.get("Inputs", "UseFfxInputs") == "false"
+              and ini.get("Inputs", "EnableFsr3Inputs") == "false"
+              and ini.get("Inputs", "UseFsr3Inputs") == "false", ini.to_dict())
+        check("XeSS input is turned on to feed the upscaler instead",
+              ini.get("Inputs", "EnableXeSSInputs") == "true", ini.to_dict())
+        check("spoofing and fakenvapi are not on the crash path",
+              ini.get("Spoofing", "StreamlineSpoofing") == "false"
+              and ini.get("Spoofing", "Dxgi") == "false"
+              and ini.get("fakenvapi", "UseFakenvapi") == "false", ini.to_dict())
+        check("the new Agility SDK folder stays inactive",
+              ini.get("FSR", "FsrAgilitySDKUpgrade") == "false", ini.to_dict())
+        check("the FSR 4 output preset is still applied",
+              ini.get("Upscalers", "Dx12Upscaler") == "ffx"
+              and ini.get("FSR", "Fsr4GpuSupport") == "4"
+              and ini.get("FSR", "Fsr4Model") == "3"
+              and ini.get("FSR", "UpscalerIndex") == "0", ini.to_dict())
+
+        again = compat.apply(game)
+        check("running the profile again changes nothing",
+              again["profiles"] == ["star-wars-outlaws"] and not again["applied"],
+              again)
+
+        # This is what the plugin start does for an install an older release
+        # made: the profile was never written, so the repair has to add it.
+        repaired_ini = IniFile(game / INI_NAME)
+        repaired_ini.set("Inputs", "EnableFfxInputs", "auto")
+        repaired_ini.save()
+        repaired = compat.apply_targets([game], None)
+        check("a start-up repair puts a missing profile value back",
+              any(item["key"] == "EnableFfxInputs" for item in repaired["applied"])
+              and IniFile(game / INI_NAME).get("Inputs", "EnableFfxInputs") == "false",
+              repaired)
+
+        other = root / "Cyberpunk 2077"
+        other.mkdir()
+        (other / "Cyberpunk2077.exe").write_bytes(b"MZ")
+        other_result = installer.install(str(other), str(payload), "dxgi.dll", False)
+        other_ini = IniFile(other / INI_NAME)
+        check("another game keeps the default input hooks",
+              not other_result["compat"]["profiles"]
+              and other_ini.get("Inputs", "EnableFfxInputs") == "auto",
+              other_result["compat"])
+        check("and still gets the FSR 4 preset",
+              other_ini.get("FSR", "Fsr4GpuSupport") == "4", other_ini.to_dict())
+
+        missing = compat.apply_targets([root / "does-not-exist"], None)
+        check("a vanished install folder is skipped",
+              missing["targets"] == 0 and not missing["applied"], missing)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def check_payload_cache():
     """An extraction keyed to the version tag alone can serve an old build
     forever: nightly archives ship under the same tag for weeks, so
@@ -3567,6 +3657,7 @@ def main():
     check_wiki_tls()
     check_version_pin()
     check_optipatcher()
+    check_compat_profiles()
     check_payload_cache()
     check_asi_wide_formats()
     check_asi_backend_layout()

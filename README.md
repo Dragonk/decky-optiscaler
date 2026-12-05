@@ -80,6 +80,13 @@ for the Xbox Ally X.
   in the payload, so there is nothing to download. **FSR 4 Lite — Steam Deck** in Basic settings (re)applies
   them; **FSR 4** is the native-detection choice for RDNA 3/4. See
   [Steam Deck FSR 4](docs/steam-deck-fsr4.md) for verification, rollback, and limitations.
+- **Per-game compatibility profiles where a default hook would crash.** Star Wars Outlaws
+  crashes while OptiScaler is hooking its FSR 3.1/FidelityFX inputs, so an install next to
+  `Outlaws.exe` turns those hooks off and feeds the same FSR 4 output from the game's XeSS input;
+  spoofing, fakenvapi and the Agility SDK upgrade are left off too. Leave the game's own upscaler
+  on **XeSS** — OptiScaler takes that input and outputs FSR 4. The profile is keyed by the
+  executable, not the folder, is written at install time, and is re-applied when the plugin
+  starts so an existing install is repaired by updating the plugin.
 - **Changes settings while you play.** A small ASI plugin can apply frame generation, the
   FidelityFX FG version, the upscaler and the FSR 4 model immediately from the Quick Access
   panel — next to what the game actually ended up running and, with frame generation on, both

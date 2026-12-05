@@ -13,7 +13,7 @@ import time
 import tempfile
 from pathlib import Path
 
-from . import fsr4build, live, schema
+from . import compat, fsr4build, live, schema
 from .inifile import IniFile
 from .constants import (
     OPTIPATCHER_NAME,
@@ -698,6 +698,10 @@ def install(target_dir, payload_root, filename=DEFAULT_PROXY, preserve_ini=True,
     # Even when the ini was preserved from the 0.9.4 days, the FSR 4 Lite
     # switches are what this build exists for.
     _apply_deck_fsr4_preset(ini_path, logger)
+    # A handful of games crash on the default input hooks. Those fixes belong
+    # after the preset: they change which inputs feed the upscaler, not the
+    # FSR 4 output the preset selects.
+    compat_result = compat.apply(target, logger)
 
     for name in PAYLOAD_FILES:
         if name == FFX_UPSCALER_DLL and selected_build:
@@ -802,6 +806,7 @@ def install(target_dir, payload_root, filename=DEFAULT_PROXY, preserve_ini=True,
         "backup_dir": str(backup_dir(target)),
         "fsr4": fsr4_status(target),
         "live": live_result,
+        "compat": compat_result,
     }
 
 

@@ -40,6 +40,11 @@ Fsr4Preset=auto
 variants are `ffx_12`. The old keys `Fsr4Update` and `Fsr4ForceEnableInt8` no
 longer exist.
 
+A game that crashes while OptiScaler hooks its FSR 3.1/FidelityFX inputs gets a
+per-executable compatibility profile instead. **Star Wars Outlaws** turns those
+hooks off and keeps the same FSR 4 output fed by the game's XeSS input, so choose
+**XeSS** in the game's own upscaler settings.
+
 Both `Fsr4GpuSupport` and `Fsr4Model` can be changed in OptiScaler's own overlay
 while the game runs, without restarting it. `Fsr4Model=3` only works because the
 Vulkan driver DLL is present — that is why the payload includes it.

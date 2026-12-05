@@ -27,6 +27,9 @@ class Plugin:
         # is first opened: it is served from cache either way, so the only
         # thing waiting costs is how out of date the first answer is.
         self.service.prime_wiki()
+        # A game already set up by an older release gets its compatibility
+        # profile here, so updating the plugin is enough to repair it.
+        await self.service.prime_compat_profiles()
 
     async def _unload(self):
         decky.logger.info("Decky OptiScaler unloading")

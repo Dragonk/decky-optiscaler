@@ -3,6 +3,28 @@
 Newest first. Each release ships `Decky OptiScaler.zip` for Decky Loader's
 *Install from URL* (Developer mode), and bundles **OptiScaler 10.0.0-pre1** (nightly 2026-12-04).
 
+## [0.0.31] - 2026-12-05
+
+### Fixed
+
+- **Star Wars Outlaws no longer crashes a few seconds after launch.** On AMD,
+  OptiScaler's defaults hook the game's FSR 3.1/FidelityFX inputs, and Outlaws
+  crashes while that hook is being set up. A new per-executable compatibility
+  profile for `Outlaws.exe` turns FSR 3.1 and FidelityFX input hooking off,
+  turns XeSS input on, and leaves Streamline/DXGI spoofing, fakenvapi and the
+  Agility SDK upgrade off. FSR 4 output stays selected, so the game still gets
+  FSR 4 Lite — fed by its own XeSS input instead of the crashing one. Set the
+  game's upscaler to **XeSS**; OptiScaler turns that input into FSR 4.
+- **Installs made by an older release are repaired when the plugin starts**, so
+  updating is enough; the game does not have to be uninstalled and reinstalled.
+
+### Changed
+
+- **Compatibility profiles are a general mechanism keyed by the game's
+  executable**, not a path special case. The profile is written at install
+  time and re-applied over wiki settings, so a later plan cannot put a crashing
+  hook back.
+
 ## [0.0.30] - 2026-12-05
 
 ### Fixed
