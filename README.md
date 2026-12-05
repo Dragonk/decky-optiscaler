@@ -9,7 +9,7 @@ configures [OptiScaler](https://github.com/optiscaler/OptiScaler) per game from 
 OptiScaler's settings, with a gamepad. The ones OptiScaler can change on the fly apply to the
 running game; the rest say plainly that they take effect on the next launch.
 
-OptiScaler v10.0.0-pre1 (nightly 2026-11-04) is bundled, together with the FidelityFX SDK
+OptiScaler v10.0.0-pre1 (nightly 2026-12-04) is bundled, together with the FidelityFX SDK
 4.1.2 upscalers it reads (`amd_fidelityfx_upscaler_dx12.dll` and
 `amd_fidelityfx_upscaler_vk.dll`, carrying the FSR 4 and FSR 4 INT8-Lite models), so
 installing works offline and every game gets the same build.
@@ -33,9 +33,11 @@ for the Xbox Ally X.
   you override its pick. Shortcuts added by
   [NonSteamLaunchers](https://github.com/moraroy/NonSteamLaunchers) resolve too: their EXE is
   the launcher, not the game, so the plugin follows the launcher's URL argument — Epic, Battle.net,
-  Ubisoft Connect, EA App, Amazon Games, GOG Galaxy — to the game's own folder inside the
-  launcher's Proton prefix, and merges its launch options with the shortcut's instead of
-  replacing them. Xodus Nexus (renamed Nexus Launcher in 0.5) works too: it is a
+  Ubisoft Connect, EA App, Amazon Games, GOG Galaxy, Heroic — to the game's own folder using the
+  store's own records (Epic manifests, Ubisoft's registry installs, EA and Battle.net configs,
+  GOG manifests), and merges its launch options with the shortcut's instead of
+  replacing them. Unknown launch schemes never fall back to `Program Files`.
+  Xodus Nexus (renamed Nexus Launcher in 0.5) works too: it is a
   native Linux AppImage, not a Proton prefix, so its shortcuts name the game by id
   and the plugin reads the launcher's own `launcher-state.json` to find the exact
   folder. Encrypted games run differently: Xodus starts them out of a temporary

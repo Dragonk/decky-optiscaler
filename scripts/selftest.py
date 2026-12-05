@@ -1392,7 +1392,7 @@ def check_launcher_shortcuts():
     import json
     import struct
     import tempfile
-    from optiscaler import steam as steam_mod
+    from optiscaler import launchers, steam as steam_mod
 
     print("\nLauncher shortcuts")
 
@@ -1460,9 +1460,8 @@ def check_launcher_shortcuts():
         check("an Epic shortcut resolves through the launcher's manifests to the named game",
               found and found["source"] == "epic" and found["path"] == str(epic_game), found)
 
-        # Ubisoft Connect: the URL names the game only the launcher can read,
-        # so the prefix's first known install root answers — and Ubisoft
-        # installs under "Ubisoft Game Launcher/games", not next to the client.
+        # Ubisoft Connect: the installer in the prefix's registry names the
+        # game folder exactly, and the id in the URL matches that entry.
         ubi_prefix = compat / "UbisoftConnect"
         ubi_c = ubi_prefix / "pfx" / "drive_c"
         ubi_launcher = (ubi_c / "Program Files (x86)" / "Ubisoft"
@@ -1472,14 +1471,60 @@ def check_launcher_shortcuts():
         ubi_game = ubi_launcher / "games" / "Anno 1800"
         ubi_game.mkdir(parents=True)
         (ubi_game / "Anno1800.exe").write_bytes(b"MZ")
+        (ubi_prefix / "pfx" / "system.reg").write_text(
+            '[Software\\\\WOW6432Node\\\\Ubisoft\\\\Launcher\\\\Installs\\\\9999] 1770000000\n'
+            '"InstallDir"="C:\\\\Program Files (x86)\\\\Ubisoft\\\\Ubisoft Game '
+            'Launcher\\\\games\\\\Anno 1800"\n\n', encoding="utf-8")
         appid = shortcut(-1234567802, "Anno 1800",
                          f'"{ubi_launcher / "ubisoftconnect.exe"}"',
                          f'"{ubi_launcher}"',
                          f'STEAM_COMPAT_DATA_PATH="{ubi_prefix}/" %command% '
                          "--uplay://launch/9999")
         found = steam_mod.find_by_appid(home, appid)
-        check("a Ubisoft shortcut resolves to the games root it installs under, not the launcher",
-              found and found["source"] == "ubisoft-prefix" and found["path"] == str(ubi_game.parent), found)
+        check("a Ubisoft shortcut resolves through the registry to the named game",
+              found and found["source"] == "ubisoft-registry"
+              and found["path"] == str(ubi_game), found)
+
+        # Star Wars Outlaws from a real Deck: the shortcut targets upc.exe --
+        # the executable Ubisoft Connect actually runs -- and a uplay:// URL.
+        # upc.exe was not a known launcher, so the shortcut fell through to
+        # the generic prefix scan and installed OptiScaler into
+        # "Program Files/Internet Explorer" next to iexplore.exe.
+        outlaws = ubi_launcher / "games" / "Star Wars Outlaws"
+        (outlaws / "Bin").mkdir(parents=True)
+        (outlaws / "Bin" / "Outlaws.exe").write_bytes(b"MZ")
+        (ubi_launcher / "upc.exe").write_bytes(b"MZ")
+        (ubi_prefix / "pfx" / "system.reg").write_text(
+            '[Software\\\\WOW6432Node\\\\Ubisoft\\\\Launcher\\\\Installs\\\\9999] 1770000000\n'
+            '"InstallDir"="C:\\\\Program Files (x86)\\\\Ubisoft\\\\Ubisoft Game '
+            'Launcher\\\\games\\\\Anno 1800"\n\n'
+            '[Software\\\\WOW6432Node\\\\Ubisoft\\\\Launcher\\\\Installs\\\\1234] 1770000001\n'
+            '"InstallDir"="C:\\\\Program Files (x86)\\\\Ubisoft\\\\Ubisoft Game '
+            'Launcher\\\\games\\\\Star Wars Outlaws"\n\n', encoding="utf-8")
+        ie = ubi_c / "Program Files" / "Internet Explorer"
+        ie.mkdir(parents=True)
+        (ie / "iexplore.exe").write_bytes(b"MZ")
+        appid = shortcut(-1234567818, "Star Wars Outlaws",
+                         f'"{ubi_launcher / "upc.exe"}"',
+                         f'"{ubi_launcher}"',
+                         f'STEAM_COMPAT_DATA_PATH="{ubi_prefix}/" %command% '
+                         "--uplay://launch/1234")
+        found = steam_mod.find_by_appid(home, appid)
+        check("a shortcut running upc.exe resolves to the game, not to Program Files",
+              found and found["source"] == "ubisoft-registry"
+              and found["path"] == str(outlaws), found)
+        check("and never to the Internet Explorer folder iexplore.exe made game-like",
+              not found or found["path"] != str(ie))
+        check("find_exe_dirs refuses iexplore.exe as a render target",
+              all(c["path"] != str(ie)
+                  for c in steam_mod.find_exe_dirs(str(ubi_c))))
+        check("and never offers a shared container such as Program Files",
+              all(Path(c["path"]).name.lower() not in
+                  ("program files", "program files (x86)", "drive_c",
+                   "programdata", "windows")
+                  for c in steam_mod.find_exe_dirs(str(ubi_c))))
+
+        # EA App: placeholder.
 
         # GOG Galaxy: the shortcut points at the client, the games sit in the
         # prefix's "GOG Games" folder.
@@ -1497,8 +1542,103 @@ def check_launcher_shortcuts():
                          f'STEAM_COMPAT_DATA_PATH="{gog_prefix}/" %command% '
                          "--gog://launch/1207658924")
         found = steam_mod.find_by_appid(home, appid)
-        check("a GOG shortcut resolves to the prefix's GOG Games root",
-              found and found["source"] == "gog-prefix" and found["path"] == str(gog_game.parent), found)
+        check("a GOG shortcut resolves to the game folder, not the shared GOG root",
+              found and found["source"] == "gog" and found["path"] == str(gog_game), found)
+
+        # EA App: the offer id is in the URL, and the registry entry the
+        # client writes names the game folder. The old resolver would have
+        # scanned "Program Files (x86)" and could land anywhere.
+        ea_prefix = compat / "EAApp"
+        ea_c = ea_prefix / "pfx" / "drive_c"
+        ea_launcher = ea_c / "Program Files" / "Electronic Arts" / "EA Desktop"
+        ea_launcher.mkdir(parents=True)
+        (ea_launcher / "EADesktop.exe").write_bytes(b"MZ")
+        ea_game = ea_c / "Program Files" / "EA Games" / "Battlefield 2042"
+        ea_game.mkdir(parents=True)
+        (ea_game / "BF2042.exe").write_bytes(b"MZ")
+        (ea_prefix / "pfx" / "system.reg").write_text(
+            '[Software\\\\WOW6432Node\\\\Electronic Arts\\\\EA Games\\\\Battlefield 2042] '
+            '1770000000\n'
+            '"Install Dir"="C:\\\\Program Files\\\\EA Games\\\\Battlefield 2042"\n\n',
+            encoding="utf-8")
+        appid = shortcut(-1234567819, "Battlefield 2042",
+                         f'"{ea_launcher / "EADesktop.exe"}"', f'"{ea_launcher}"',
+                         f'STEAM_COMPAT_DATA_PATH="{ea_prefix}/" %command% '
+                         "--origin2://game/launch?offerIds=Origin.OFR.50.0001234")
+        found = steam_mod.find_by_appid(home, appid)
+        check("an EA shortcut resolves through the registry to the game",
+              found and found["source"] == "ea-registry"
+              and found["path"] == str(ea_game), found)
+
+        # Battle.net: Battle.net.config names each product's InstallPath, and
+        # bnet:// names the product code.
+        bnet_prefix = compat / "Battle.net"
+        bnet_c = bnet_prefix / "pfx" / "drive_c"
+        bnet_launcher = bnet_c / "Program Files (x86)" / "Battle.net"
+        bnet_launcher.mkdir(parents=True)
+        (bnet_launcher / "Battle.net.exe").write_bytes(b"MZ")
+        bnet_game = bnet_c / "Program Files (x86)" / "World of Warcraft"
+        bnet_game.mkdir(parents=True)
+        (bnet_game / "Wow.exe").write_bytes(b"MZ")
+        bnet_config = bnet_c / "ProgramData" / "Battle.net" / "Battle.net.config"
+        bnet_config.parent.mkdir(parents=True)
+        bnet_config.write_text(json.dumps({
+            "Games": {"WOW": {
+                "InstallPath": "C:\\Program Files (x86)\\World of Warcraft"}},
+        }), encoding="utf-8")
+        appid = shortcut(-1234567820, "World of Warcraft",
+                         f'"{bnet_launcher / "Battle.net.exe"}"', f'"{bnet_launcher}"',
+                         f'STEAM_COMPAT_DATA_PATH="{bnet_prefix}/" %command% '
+                         "--bnet://launch/WOW")
+        found = steam_mod.find_by_appid(home, appid)
+        check("a Battle.net shortcut resolves through its config to the game",
+              found and found["source"] == "battlenet-config"
+              and found["path"] == str(bnet_game), found)
+
+        # Heroic: native Linux (Flatpak/AppImage), so its GamesConfig names the
+        # install path and the shortcut runs heroic:// or the wrapper script.
+        heroic = home / ".config" / "heroic"
+        (heroic / "GamesConfig").mkdir(parents=True)
+        heroic_game = home / "Games" / "Heroic" / "Hades"
+        heroic_game.mkdir(parents=True)
+        (heroic_game / "Hades.exe").write_bytes(b"MZ")
+        (heroic / "GamesConfig" / "abc123.json").write_text(json.dumps({
+            "abc123": {"title": "Hades", "installPath": str(heroic_game)},
+        }), encoding="utf-8")
+        appid = shortcut(-1234567821, "Hades", '"/usr/bin/heroic"', '""',
+                         "heroic://launch?appName=abc123")
+        found = steam_mod.find_by_appid(home, appid)
+        check("a Heroic shortcut resolves through GamesConfig to the game",
+              found and found["source"] == "heroic"
+              and found["path"] == str(heroic_game), found)
+
+        # An unknown URL scheme is not evidence of a launcher, and no scheme
+        # may ever resolve to a shared folder. The old generic fallback did
+        # exactly that: unknown -> scan the prefix -> Program Files.
+        appid = shortcut(-1234567822, "Unknown Scheme",
+                         f'"{ubi_launcher / "ubisoftconnect.exe"}"',
+                         f'"{ubi_launcher}"',
+                         f'STEAM_COMPAT_DATA_PATH="{ubi_prefix}/" %command% '
+                         "--mystery://launch/1234")
+        found = steam_mod.find_by_appid(home, appid)
+        check("an unknown store scheme never resolves to Program Files",
+              found is None or found["path"] not in (
+                  str(ubi_c / "Program Files"), str(ubi_c),
+                  str(ubi_c / "Program Files (x86)")), found)
+        check("and each known scheme maps to its own store",
+              launchers.LAUNCHER_URIS == (
+                  ("com.epicgames.launcher://", "epic"),
+                  ("uplay://", "ubisoft"),
+                  ("origin2://", "ea"),
+                  ("origin://", "ea"),
+                  ("bnet://", "battlenet"),
+                  ("amazon-games://", "amazon"),
+                  ("gog://", "gog"),
+                  ("heroic://", "heroic"),
+              ))
+        check("upc.exe is a Ubisoft launcher, not a game",
+              launchers.LAUNCHER_EXES.get("upc.exe") == "ubisoft")
+
 
         # Xodus Nexus: native Linux, no prefix at all. The state file next
         # to the script the shortcut runs names the game -- and the
@@ -2401,11 +2541,14 @@ def check_asi_state_layout():
     check("lastFGFrameTime is still timed in the frame-generation hook",
           "state.lastFGFrameTime = ftDelta;" in fg_hooks
           and "_lastFGFrameTime = now;" in fg_hooks)
-    # OptiScaler's own overlay derives the pair the same way round this now
-    # does: one measured rate, and the other from a ratio.
+    # OptiScaler's own overlay now reports the base frame rate it measures
+    # alongside the generated one, instead of deriving it from the frame-count
+    # ratio. The plugin's own live channel still reads presentFrameTime /
+    # lastFGFrameTime, which the hook writers below still provide.
     menu = (ROOT / "asi" / "optiscaler_ref" / "menu_common.cpp").read_text(encoding="utf-8")
-    check("the overlay still shows one rate divided into two",
-          "frameRate / (double) (interpolatedFrameCount + 1)" in menu)
+    check("the overlay still shows one rate next to the measured base rate",
+          "1000.0 / shown.baseFrameTime" in menu
+          and "shown.frameRate" in menu)
 
 
 def check_xodus_chain_probe():

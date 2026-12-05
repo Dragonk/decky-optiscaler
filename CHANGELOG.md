@@ -1,7 +1,48 @@
 # Changelog
 
 Newest first. Each release ships `Decky OptiScaler.zip` for Decky Loader's
-*Install from URL* (Developer mode), and bundles **OptiScaler 10.0.0-pre1** (nightly 2026-11-16).
+*Install from URL* (Developer mode), and bundles **OptiScaler 10.0.0-pre1** (nightly 2026-12-04).
+
+## [0.0.30] - 2026-12-05
+
+### Fixed
+
+- **Launcher shortcuts resolve to the game, not to `Program Files`.** A
+  Ubisoft shortcut from a real Deck targets `upc.exe`, which was not in the
+  launcher table; it fell through to the generic prefix scan and installed
+  OptiScaler into `Program Files/Internet Explorer`, next to `iexplore.exe`.
+  `upc.exe`, the other Ubisoft binaries, EA, Battle.net, Amazon, GOG and
+  Heroic clients are now all recognised.
+- **Launch URI schemes map explicitly to their store.** `uplay://` → Ubisoft,
+  `origin://`/`origin2://` → EA, `bnet://` → Battle.net,
+  `com.epicgames.launcher://` → Epic, `amazon-games://` → Amazon, `gog://` →
+  GOG and `heroic://` → Heroic. An unknown scheme is no longer treated as
+  "generic" and never triggers a prefix scan.
+- **Each store's own install record is used where it exists.** Ubisoft's
+  `system.reg` `Installs/<id>/InstallDir`, EA's registry and `EA Desktop`
+  data, Battle.net's `Battle.net.config` and registry, Heroic's
+  `GamesConfig/<appid>.json` and `store_cache`, and GOG's registry plus
+  `goggame-*.info` all resolve the exact game folder; a store's games root is
+  only accepted when it holds exactly one game.
+- **Shared and system folders are never install targets.** `Program Files`,
+  `Program Files (x86)`, `drive_c`, `ProgramData`, `Windows` and a store's
+  own directory are refused, and launcher/system executables (`iexplore.exe`,
+  `explorer.exe`, `upc.exe`, `EADesktop.exe`, `Battle.net.exe`,
+  `UbisoftConnect.exe`, `Galaxy.exe`, …) are blacklisted as render targets.
+
+### Changed
+
+- **Bundled OptiScaler updated to the 2026-12-04 nightly** (still
+  `v10.0.0-pre1`, commit `9e0e8b71`): the new `D3D12_OptiScaler/D3D12Core.dll`
+  and root `OptiScaler.dll` are carried, and the live-control mirror is
+  rebuilt against the nightly's `Config` layout.
+- **FSR 4 4.1.1 Lite builds are pinned alongside 4.1.1b** — both the Lossy
+  and Exact INT8 Lite variants, with archive and DLL hashes, for Deck users
+  who want the smaller model.
+- **Schema follows the new reference INI**: flip-meter settings, overlay
+  hide flags, BaBa/OptiSharpen and the new FSR 4 defaults are all generated
+  from the shipped ini, including multi-line choice lists such as
+  `FpsOverlayType` 0–7.
 
 ## [0.0.29] - 2026-11-16
 

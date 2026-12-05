@@ -30,8 +30,10 @@ FROM_RANGE_RE = re.compile(
 BETWEEN_RE = re.compile(
     r"value range between\s+(-?\d+(?:\.\d+)?)\s+and\s+(-?\d+(?:\.\d+)?)", re.IGNORECASE
 )
-# "0 = Trace / 1 = Debug"  or  "0 = FSR 4.0.2 | 1 = FSR 3.1.5"
-NUM_CHOICE_RE = re.compile(r"(-?\d+)\s*=\s*([^/|]+?)(?=\s*(?:[/|]|$))")
+# "0 = Trace / 1 = Debug"  or  "0 = FSR 4.0.2 | 1 = FSR 3.1.5", or a hex
+# value such as Spoofing.SpoofedVendorId's "0x10de = Nvidia".
+NUMBER_RE = r"(?:0[xX][0-9a-fA-F]+|-?\d+)"
+NUM_CHOICE_RE = re.compile(r"(" + NUMBER_RE + r")\s*=\s*([^/|]+?)(?=\s*(?:[/|]|$))")
 # ...and "0 = A, 1 = B, 2 = C", which puts no "/" or "|" between its entries at
 # all. FSR.Fsr4Preset is written that way, and the pattern above stops after the
 # first entry and swallows the other five into its label — a closed set of two
@@ -107,6 +109,12 @@ def normalize_default(text):
     if not text:
         return "auto"
     t = text.strip()
+    m = re.match(r"^(0[xX][0-9a-fA-F]+)\s*[-=]", t)
+    if m:
+        return m.group(1)
+    m = re.match(r"^(0[xX][0-9a-fA-F]+)$", t)
+    if m:
+        return m.group(1)
     m = re.match(r"^(-?\d+(?:\.\d+)?)\s*[-=]", t)
     if m:
         return m.group(1)
@@ -114,30 +122,112 @@ def normalize_default(text):
     if m:
         return m.group(1)
     first = t.split()[0].strip(".,")
-    if re.fullmatch(r"-?\d+(?:\.\d+)?", first):
+    if re.fullmatch(r"0[xX][0-9a-fA-F]+|-?\d+(?:\.\d+)?", first):
         return first
     if first.lower() in ("true", "false", "auto", "disabled"):
         return first.lower()
     return t
 
 
+def _choices_in_line(line):
+    """Numeric choices on one comment line, or [] when it is not one."""
+    if "|" in line:
+        # "0 = Just FPS | 1 = Simple | ... | 4 Full" — the first entries carry
+        # the separator and the later ones drop it, so a bare number is read as
+        # a continuation once the line has started with a marked choice.
+        pair_re = re.compile(r"^\s*(" + NUMBER_RE + r")\s*[=:]\s*(.+?)\s*$")
+        bare_re = re.compile(r"^\s*(" + NUMBER_RE + r")\s+(.+?)\s*$")
+        pairs = []
+        started = False
+        for piece in line.split("|"):
+            marked = pair_re.match(piece)
+            if marked:
+                pairs.append(marked.groups())
+                started = True
+                continue
+            bare = bare_re.match(piece) if started else None
+            if bare:
+                pairs.append(bare.groups())
+                continue
+            return []
+        return pairs
+    if "=" in line:
+        return NUM_CHOICE_RE.findall(COMMA_ENTRY_RE.sub(" |", line))
+    if ":" in line:
+        # Colons are only a separator in "0: A | 1: B" form; a slash inside
+        # a label ("Input (DLSSG/FSRFG/OptiFG)") is part of that label.
+        pair_re = re.compile(r"^\s*(" + NUMBER_RE + r")\s*:\s*(.+?)\s*$")
+        pairs = []
+        for piece in line.split("|"):
+            match = pair_re.match(piece)
+            if match:
+                pairs.append(match.groups())
+        return pairs
+    return []
+
+
+def _choice_label(text):
+    """A choice's on-screen label, without the trailing default note."""
+    return DEFAULT_RE.sub("", text).strip().rstrip(" .,-")
+
+
 def find_numeric_choices(comments):
-    """Find a '0 = A / 1 = B' style enumeration in any comment line."""
+    """Find a '0 = A / 1 = B' style enumeration across comment lines."""
+    pairs = []
     for line in comments:
-        if "=" not in line:
+        found = _choices_in_line(line)
+        if not found:
+            if pairs:
+                break
             continue
-        pairs = NUM_CHOICE_RE.findall(COMMA_ENTRY_RE.sub(" |", line))
-        if len(pairs) >= 2:
-            opts = [p[0] for p in pairs]
-            labels = {p[0]: p[1].strip().rstrip(".,") for p in pairs}
-            if len(set(opts)) == len(opts):
-                return opts, labels
+        if pairs and not re.match(r"^\s*" + NUMBER_RE, line):
+            break
+        pairs.extend(found)
+    if len(pairs) >= 2:
+        opts = [p[0] for p in pairs]
+        labels = {p[0]: _choice_label(p[1]) for p in pairs}
+        if len(set(opts)) == len(opts):
+            return opts, labels
     return None
+
+
+def _spec_line(comments):
+    """The comment line that describes this key's values and its default.
+
+    OptiScaler's ini has always put the value spec and the default on one
+    final comment line. Newer nightlies split it: the accepted values, a note
+    about custom providers, and "Default (auto) is ..." now arrive as separate
+    lines. Reading only the last one turned a closed enum into a free string
+    and silently dropped the dropdown, so the spec is assembled from whichever
+    lines carry a type, a range or an enum, plus the default line.
+    """
+    default = next((c for c in reversed(comments) if DEFAULT_RE.search(c)), None)
+    value = None
+    for line in comments:
+        low = line.lower()
+        if (
+            "true or false" in low
+            or "max float" in low
+            or "integer value" in low
+            or BETWEEN_RE.search(line)
+            or RANGE_RE.match(line)
+            or FROM_RANGE_RE.match(line)
+        ):
+            value = line
+            break
+        if parse_enum(split_spec(line)[0]):
+            value = line
+            break
+    if value is None:
+        value = comments[-1] if comments else ""
+    if default and default is not value:
+        return f"{value} {default}"
+    return value
 
 
 def infer(key, comments):
     """Infer {type, options, min, max, default} for a key from its comments."""
-    spec = comments[-1] if comments else ""
+    spec = _spec_line(comments)
     value_part, default_part = split_spec(spec)
     low = value_part.lower().strip()
 
@@ -162,9 +252,10 @@ def infer(key, comments):
         info["type"] = "enum"
         info["options"] = opts
         info["optionLabels"] = labels
-        keep = [c for c in comments if not NUM_CHOICE_RE.search(c) or len(NUM_CHOICE_RE.findall(c)) < 2]
-        if default_part and keep and keep[-1] is spec:
-            keep = keep[:-1]
+        keep = [c for c in comments
+                if len(NUM_CHOICE_RE.findall(c)) < 2
+                and len([piece for piece in c.split("|")
+                         if re.match(r"^\s*-?\d+\s*:", piece)]) < 2]
         return info, keep
 
     enum = parse_enum(value_part)

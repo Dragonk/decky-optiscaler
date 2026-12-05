@@ -3,12 +3,12 @@
 OPTISCALER_VERSION = "10.0.0-pre1"
 # The OptiScaler build the live-control memory mirror is generated against;
 # a game running any other build loads the plugin but cannot attach.
-LIVE_CONTROL_COMMIT = "1e568bb3"
+LIVE_CONTROL_COMMIT = "9e0e8b71"
 PAYLOAD_ARCHIVE = "OptiScaler-10.0.0-pre1.7z"
-# The nightly build of 2026-11-13, pinned by hash: same version tag, newer
+# The nightly build of 2026-12-04, pinned by hash: same version tag, newer
 # tree, FidelityFX SDK 4.1.2 with the INT8/INT8 Lite models. CI fetches it.
-PAYLOAD_URL = "https://github.com/optiscaler/OptiScaler-nightly/releases/download/nightly-20261116/OptiScaler_v10.0.0-pre1_20261116.7z"
-PAYLOAD_SHA256 = "6cd5704b47ff883666df7fec80ce55d113ecc1097a1db5caa3a1058bc007c2d0"
+PAYLOAD_URL = "https://github.com/optiscaler/OptiScaler-nightly/releases/download/nightly-20261204/OptiScaler_v10.0.0-pre1_20261204_9e0e8b71.7z"
+PAYLOAD_SHA256 = "ec3cb32417ce7538708c0cc073efea0bb62e5da9d1b5b7d3a679363a6ed4889f"
 
 INI_NAME = "OptiScaler.ini"
 LOG_NAME = "OptiScaler.log"
@@ -176,6 +176,10 @@ EXE_DIR_BLACKLIST = {
     "support",
     "tools",
     "dxsetup",
+    "system32",
+    "syswow64",
+    "winsxs",
+    "programdata",
 }
 
 # Launcher executables that are not the real render target.
@@ -185,24 +189,55 @@ EXE_NAME_BLACKLIST = {
     "crashreportclient.exe",
     "crashhandler.exe",
     "uninstall.exe",
+    "unins000.exe",
+    "unins001.exe",
     "vcredist_x64.exe",
     "vcredist_x86.exe",
     "dxsetup.exe",
     "eossdk-win64-shipping.exe",
+    # Store clients. A launcher shortcut used to resolve to the folder one of
+    # these sits in, and iexplore.exe made that folder look like a game.
+    "iexplore.exe",
+    "explorer.exe",
+    "rundll32.exe",
+    "cmd.exe",
+    "regsvr32.exe",
+    "msiexec.exe",
+    "notepad.exe",
+    "control.exe",
+    "wscript.exe",
+    "cscript.exe",
+    "taskmgr.exe",
+    "dllhost.exe",
+    "svchost.exe",
+    "conhost.exe",
     "epicwebhelper.exe",
     "epicgameslauncher.exe",
     "epicgamesupdater.exe",
     "battle.net.exe",
     "battle.net launcher.exe",
+    "agent.exe",
+    "blizzardbrowser.exe",
     "ubisoftconnect.exe",
     "ubisoftconnectinstaller.exe",
+    "ubisoftconnectwebcore.exe",
+    "ubisoftgamelauncher.exe",
+    "ubisoftgamelauncher64.exe",
+    "upc.exe",
     "uplay.exe",
+    "uplaywebcore.exe",
     "eadesktop.exe",
+    "eabackgroundservice.exe",
     "ealauncher.exe",
     "origin.exe",
+    "originclient.exe",
     "amazon games.exe",
     "amazon games launcher.exe",
     "galaxy.exe",
+    "galaxyclient.exe",
+    "goggalaxy.exe",
+    "steam.exe",
+    "steamwebhelper.exe",
     "activationui.exe",
     "touchup.exe",
     "notification_helper.exe",
@@ -279,7 +314,42 @@ FSR4_BUILDS = [
         "file_bytes": 34013696,
         "reaches_fsr4_by": "int8",
     },
-
+    {
+        "id": "4.1.1-lite-lossy",
+        "label": "4.1.1 Lite (Lossy, INT8)",
+        "note": "Smaller community INT8 Lite build: precision is traded for "
+                "memory, which matters on the Steam Deck's shared RAM.",
+        "sources": [
+            {
+                "repo": FSR4_BUILD_MIRROR,
+                "tag": "FSR_4.1.1_Lite_Lossy",
+                "asset": "FSR4_INT8_4.1.1_Lite_Lossy.zip",
+                "archive_sha256": "b0f21b1485caff776e916611f8c3e6d1f7d36b002bac470d4eb559227d21887f",
+            },
+        ],
+        "file": "amd_fidelityfx_upscaler_dx12.dll",
+        "file_sha256": "e2408608e31f1395dfa3e59de86b920c984dfa235244a42d641adca3ebc73029",
+        "file_bytes": 47946240,
+        "reaches_fsr4_by": "int8",
+    },
+    {
+        "id": "4.1.1-lite-exact",
+        "label": "4.1.1 Lite (Exact, INT8 Lite)",
+        "note": "Community INT8 Lite build carrying the exact model, at the "
+                "cost of a smaller file than the full INT8 one.",
+        "sources": [
+            {
+                "repo": FSR4_BUILD_MIRROR,
+                "tag": "FSR_4.1.1_Lite_Exact",
+                "asset": "FSR4_INT8_4.1.1_Lite_Exact.zip",
+                "archive_sha256": "dac25f79687f955d7651451c24e9a827e1989e61389565befce267b0b2fef68e",
+            },
+        ],
+        "file": "amd_fidelityfx_upscaler_dx12.dll",
+        "file_sha256": "036ec2f13b358107d1336450a1bc49e520225f620d3165548999c042bdeaf007",
+        "file_bytes": 38708224,
+        "reaches_fsr4_by": "int8",
+    },
 ]
 
 

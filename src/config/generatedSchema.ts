@@ -7,7 +7,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "Upscalers",
     "key": "Dx11Upscaler",
     "label": "Dx11 Upscaler",
-    "description": "Select Upscaler for Dx11 games",
+    "description": "Select Upscaler for Dx11 games fsr22 (native DX11), fsr31 (native DX11), xess (native DX11, Arc only), xess_12 (dx11on12), fsr21_12 (dx11on12), fsr22_12 (dx11on12), ffx_12 (FSR 2.3; 3.1; 4.x), dlss - Default (auto) is fsr22",
     "default": "fsr22",
     "type": "enum",
     "options": [
@@ -34,7 +34,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "Upscalers",
     "key": "Dx12Upscaler",
     "label": "Dx12 Upscaler",
-    "description": "Select Upscaler for Dx12 games",
+    "description": "Select Upscaler for Dx12 games xess, fsr21, fsr22, ffx (FSR 2.3; 3.1; 4.x), dlss or the name of a custom upscaler: a folder in the 'custom' folder or one registered by an ASI plugin",
     "default": "DLSS when capable gpu, FSR4 when capable gpu, XeSS otherwise",
     "type": "enum",
     "options": [
@@ -52,7 +52,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "Upscalers",
     "key": "VulkanUpscaler",
     "label": "Vulkan Upscaler",
-    "description": "Select Upscaler for Vulkan games",
+    "description": "Select Upscaler for Vulkan games fsr21 (native VK), fsr22 (native VK), ffx (native FSR 2.3; 3.1), xess (native VK), fsr21_12 (VKon12), ffx_12 (FSR 2.3; 3.1; 4.x), dlss - Default (auto) is fsr22",
     "default": "fsr22",
     "type": "enum",
     "options": [
@@ -74,12 +74,28 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     }
   },
   {
+    "section": "Upscalers",
+    "key": "RRUpscaler",
+    "label": "RR Upscaler",
+    "description": "DLSSD for the game's ray reconstruction (DX12 and Vulkan, DLSS inputs only) dlssd, a custom one (a 'custom' subfolder with a dlssd folder, or one added by an ASI plugin) or a regular upscaler: xess, fsr21, fsr22, ffx, dlss (needs RRAllowRegularUpscalers, no denoising) The game's ray reconstruction option shows up when any of these can run",
+    "default": "NVIDIA's DLSSD when the gpu can run it, the first custom one otherwise",
+    "type": "string"
+  },
+  {
+    "section": "Upscalers",
+    "key": "RRAllowRegularUpscalers",
+    "label": "RR Allow Regular Upscalers",
+    "description": "Lets regular upscalers be picked for the game's ray reconstruction In most cases will cause the image to be noisy",
+    "default": "false",
+    "type": "bool"
+  },
+  {
     "section": "FrameGen",
     "key": "Enabled",
     "label": "Enabled",
-    "description": "Enables Frame Generation true or false - Default (auto) is false With dlssg FG Input, auto follows the game's DLSS FG setting (on/off and frame multiplier)",
-    "default": "auto",
-    "type": "string"
+    "description": "Enables Frame Generation true or false - Default (auto) is false",
+    "default": "false",
+    "type": "bool"
   },
   {
     "section": "FrameGen",
@@ -102,21 +118,22 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "FrameGen",
     "key": "FGOutput",
     "label": "FG Output",
-    "description": "Selected FG Output fsrfg          - requires amd_fidelityfx_dx12.dll OR amd_fidelityfx_loader_dx12.dll + amd_fidelityfx_framegeneration_dx12.dll xefg           - requires libxess_fg.dll and libxell.dll dlssg          - requires streamline dlls inside 'OptiScaler/streamline' folder + nvngx_dlssg.dll",
+    "description": "Selected FG Output fsrfg          - requires amd_fidelityfx_dx12.dll OR amd_fidelityfx_loader_dx12.dll + amd_fidelityfx_framegeneration_dx12.dll xefg           - requires libxess_fg.dll and libxell.dll dlssg          - requires streamline dlls inside 'OptiScaler/streamline' folder + nvngx_dlssg.dll flipmeter      - DX12 on AMD, requires driver flip metering and an FGNvngxReplacement",
     "default": "nofg",
     "type": "enum",
     "options": [
       "nofg",
       "fsrfg",
       "xefg",
-      "dlssg"
+      "dlssg",
+      "flipmeter"
     ]
   },
   {
     "section": "FrameGen",
     "key": "FGNvngxReplacement",
     "label": "FG Nvngx Replacement",
-    "description": "Selected FG Nvngx Replacement Nvngx FG is the lower level DLSSG provider. FGInput=NvngxFG or FGOutput=DLSSG need to be used for this setting to do anything For example to use Nukems in a game that only has upscaling: FGInput=upscaler, FGOutput=dlssg, FGNvngxReplacement=Nukems To use Arturs in a game that already supports DLSSG: FGInput=nvngxfg, FGOutput=auto, FGNvngxReplacement=Arturs None      - No replacement Nukems    - requires dlssg_to_fsr3_amd_is_better.dll, FSR 3 FG Arturs    - requires dlss-enabler-headless.dll, FSR 3 MFG FFX       - requires amd_fidelityfx_dx12.dll OR amd_fidelityfx_loader_dx12.dll + amd_fidelityfx_framegeneration_dx12.dll, FSRFG 3 or 4 Combo     - requires the same as FFX AND Arturs, uses FFX for middle frames and Enabler for the rest. Allow for combining FSR 4 FG and Enabler in 4x and 6x modes",
+    "description": "Selected FG Nvngx Replacement Nvngx FG is the lower level DLSSG provider. FGInput=NvngxFG or FGOutput=DLSSG need to be used for this setting to do anything For example to use Nukems in a game that only has upscaling: FGInput=upscaler, FGOutput=dlssg, FGNvngxReplacement=Nukems To use Arturs in a game that already supports DLSSG: FGInput=nvngxfg, FGOutput=auto, FGNvngxReplacement=Arturs None      - No replacement Nukems    - requires dlssg_to_fsr3_amd_is_better.dll, FSR 3 FG Arturs    - requires dlss-enabler-headless.dll, FSR 3 MFG FFX       - requires amd_fidelityfx_dx12.dll OR amd_fidelityfx_loader_dx12.dll + amd_fidelityfx_framegeneration_dx12.dll, FSRFG 3 or 4 Combo     - requires the same as FFX AND Arturs, uses FFX for middle frames and Enabler for the rest. Allow for combining FSR 4 FG and Enabler in 4x and 6x modes Or the name of a custom FG with 'dlssg', an nvngx_dlssg replacement",
     "default": "Nukems",
     "type": "enum",
     "options": [
@@ -131,9 +148,19 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "FrameGen",
     "key": "FTInput",
     "label": "FT Input",
-    "description": "Frametime source, would affect frame pacing 0: Input (DLSSG/FSRFG/OptiFG) | 1: Time between Present calls | 2: Zero (Only for XeFG)",
+    "description": "Frametime source, would affect frame pacing Default (auto) is 0",
     "default": "0",
-    "type": "bool"
+    "type": "enum",
+    "options": [
+      "0",
+      "1",
+      "2"
+    ],
+    "optionLabels": {
+      "0": "Input (DLSSG/FSRFG/OptiFG)",
+      "1": "Time between Present calls",
+      "2": "Zero (Only for XeFG)"
+    }
   },
   {
     "section": "FrameGen",
@@ -163,7 +190,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "FrameGen",
     "key": "DisableHudless",
     "label": "Disable Hudless",
-    "description": "Control Hudless, even if FG source provides one",
+    "description": "Control Hudless, even if FG source provides one With DLSSG via Nvngx as FG Input, it might be required for some sets of [NvngxFG] DispatchFlags",
     "default": "false",
     "type": "bool"
   },
@@ -172,7 +199,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "DisableUI",
     "label": "Disable UI",
     "description": "Control a UI texture, even if FG source provides one",
-    "default": "true",
+    "default": "false",
     "type": "bool"
   },
   {
@@ -273,7 +300,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "SkipResizeBuffers",
     "label": "Skip Resize Buffers",
     "description": "Skip ResizeBuffers call to swapchain If old and new descriptions are the same Prevents crashes after ResizeBuffers calls",
-    "default": "true",
+    "default": "false",
     "type": "bool"
   },
   {
@@ -341,6 +368,22 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "description": "Enables usage of mutex for FG swapchain present calls Disabling it might improve performance in cost of stability",
     "default": "true",
     "type": "bool"
+  },
+  {
+    "section": "FSRFG",
+    "key": "DisableFlipMetering",
+    "label": "Disable Flip Metering",
+    "description": "Disables AMD hardware flip metering requested by the FSR ML FG swapchain",
+    "default": "false",
+    "type": "bool"
+  },
+  {
+    "section": "FSRFG",
+    "key": "Provider",
+    "label": "Provider",
+    "description": "FFX frame generation and swapchain used by FSR FG The name of a custom FG with 'ffx_fg' (DX11/12) or 'ffx_fg_vk' (Vulkan), a folder in the 'custom' folder",
+    "default": "the regular FFX one",
+    "type": "string"
   },
   {
     "section": "FSRFG",
@@ -413,7 +456,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "XeFG",
     "key": "InterpolationCount",
     "label": "Interpolation Count",
-    "description": "Sets interpolated frame count (MFG)",
+    "description": "Sets interpolated frame count (MFG) Default (auto) is 1",
     "default": "1",
     "type": "enum",
     "options": [
@@ -447,7 +490,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "XeFG",
     "key": "RoundingDMFG",
     "label": "Rounding DMFG",
-    "description": "Where FPS may land, as multipliers only come in steps: 0 = at most the target, 1 = around the target, 2 = at least the target",
+    "description": "Where FPS may land, as multipliers only come in steps: 0 = at most the target, 1 = around the target, 2 = at least the target Default (auto) is 1",
     "default": "1",
     "type": "enum",
     "options": [
@@ -534,10 +577,40 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "type": "bool"
   },
   {
+    "section": "FlipMeter",
+    "key": "InterpolationCount",
+    "label": "Interpolation Count",
+    "description": "Sets interpolated frame count (MFG) of the Flip Meter output, limited by what the FG Nvngx Replacement supports and by the driver: more than 1 needs the DWORD Gmx_DriverFramePacingMaxGenFrames in the GPU's key under HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318} and a restart Default (auto) is 1",
+    "default": "1",
+    "type": "enum",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "optionLabels": {
+      "1": "2X",
+      "2": "3X",
+      "3": "4X",
+      "4": "5X",
+      "5": "6X"
+    }
+  },
+  {
+    "section": "FlipMeter",
+    "key": "TargetFps",
+    "label": "Target Fps",
+    "description": "Fixed output frame rate: frame generation adds as many frames as needed to reach it, also while the game's frame rate changes. Replaces InterpolationCount while on. Works best with DLSS Enabler as the FG Nvngx Replacement. Needs VRR, set it a bit below the display's refresh rate. FramerateLimit then limits the game's own frames.",
+    "default": "0",
+    "type": "string"
+  },
+  {
     "section": "DLSSG",
     "key": "InterpolationCount",
     "label": "Interpolation Count",
-    "description": "Sets interpolated frame count (MFG)",
+    "description": "Sets interpolated frame count (MFG) Default (auto) is 1",
     "default": "1",
     "type": "enum",
     "options": [
@@ -640,7 +713,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "OptiFG",
     "key": "HUDFixUIUnblend",
     "label": "HUD Fix UI Unblend",
-    "description": "Vulkan, rebuild the hudless by removing that UI texture from the frame FSR-FG only gets the UI this way, DLSSG also takes the UI texture directly",
+    "description": "Vulkan, rebuild the hudless by removing that UI texture from the frame FSR-FG only gets the UI this way. Not used with DLSSG, it takes the UI texture directly",
     "default": "true",
     "type": "bool"
   },
@@ -822,6 +895,14 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
   },
   {
     "section": "OptiFG",
+    "key": "HudlessFlip",
+    "label": "Hudless Flip",
+    "description": "Flip the HUDless texture, uses ResourceFlipOffset too Games can also request it with the Opti.Hudless.Flip NGX parameter",
+    "default": "false",
+    "type": "bool"
+  },
+  {
+    "section": "OptiFG",
     "key": "AlwaysCaptureFSRFGSwapchain",
     "label": "Always Capture FSRFG Swapchain",
     "description": "Always captures and swaps FSR-FG 3.1 swapchain with selected output This should fix double present call issue with games create but not use FSR-FG swapchain (Silent Hill f)",
@@ -976,7 +1057,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "XeSS",
     "key": "NetworkModel",
     "label": "Network Model",
-    "description": "Select XeSS network model Currently doesn't seem to do anything",
+    "description": "Select XeSS network model Currently doesn't seem to do anything Default (auto) is 0",
     "default": "0",
     "type": "enum",
     "options": [
@@ -1030,7 +1111,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "CameraFar",
     "label": "Camera Far",
     "description": "Sets camera far value for FSR and FSR FG",
-    "default": "10000.0",
+    "default": "100000.0",
     "type": "float",
     "min": 0.0
   },
@@ -1054,7 +1135,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "FSR",
     "key": "UpscalerIndex",
     "label": "Upscaler Index",
-    "description": "Selects upscaler backend for FSR3.X/4",
+    "description": "Selects upscaler backend for FSR3.X/4 Depending on GPU - Default (auto) is 0 - FSR4 for RDNA4, FSR3 for the rest Custom upscalers use UpscalerIndex in a section named after their folder",
     "default": "0",
     "type": "enum",
     "options": [
@@ -1072,7 +1153,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "FSR",
     "key": "FGIndex",
     "label": "FG Index",
-    "description": "Selects FG backend for FFX",
+    "description": "Selects FG backend for FFX Depending on GPU - Default (auto) is 0 - FSR4 for RDNA4, FSR3 for the rest",
     "default": "0",
     "type": "enum",
     "options": [
@@ -1152,7 +1233,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "FSR",
     "key": "Fsr4GpuSupport",
     "label": "Fsr4 Gpu Support",
-    "description": "Overrides the FSR 4 support Opti detects for the GPU, can enable it on unsupported GPUs or limit it to INT8 Don't fool yourself when trying to force FP8 on actually unsupported GPUs, driver has a FSR 3 fallback INT8-2 is the RDNA2 model, INT8 Lite is a smaller model meant for APUs",
+    "description": "Overrides the FSR 4 support Opti detects for the GPU, can enable it on unsupported GPUs or limit it to INT8 Don't fool yourself when trying to force FP8 on actually unsupported GPUs, driver has a FSR 3 fallback INT8-2 is the RDNA2 model, INT8 Lite is a smaller model meant for APUs From 0 to 4 - Default (auto) is 0",
     "default": "0",
     "type": "enum",
     "options": [
@@ -1174,7 +1255,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "FSR",
     "key": "Fsr4Preset",
     "label": "Fsr4 Preset",
-    "description": "Select internal FSR4 preset to use",
+    "description": "Select internal FSR4 preset to use From 0 to 5 - Default (auto) is game's default",
     "default": "game's default",
     "type": "enum",
     "options": [
@@ -1198,7 +1279,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "FSR",
     "key": "Fsr4Model",
     "label": "Fsr4 Model",
-    "description": "Select FSR 4 model, can be changed in the menu while the game runs Only for FSR 4.1.1 and newer, FP8 needs RDNA 4 or RDNA 3 on Linux with the WMMA workaround and isn't available when Fsr4GpuSupport limits the GPU to INT8 INT8 RDNA2 and INT8 Lite are only in the Vulkan driver FSR (amdvkffx64) INT8 Lite only uses standard shader features so it can run on any GPU",
+    "description": "Select FSR 4 model, can be changed in the menu while the game runs Only for FSR 4.1.1 and newer, FP8 needs RDNA 4 or RDNA 3 on Linux with the WMMA workaround and isn't available when Fsr4GpuSupport limits the GPU to INT8 INT8 RDNA2 and INT8 Lite are only in the Vulkan driver FSR (amdvkffx64) INT8 Lite only uses standard shader features so it can run on any GPU From 0 to 3 - Default (auto) is the best one the GPU supports",
     "default": "the best one the GPU supports",
     "type": "enum",
     "options": [
@@ -1258,7 +1339,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "FSR",
     "key": "FsrAgilitySDKUpgrade",
     "label": "Fsr Agility SDK Upgrade",
-    "description": "Updates the DirectX 12 Agility SDK Enabling the use of FSR4 on Windows 10 in older titles like Cyberpunk 2077 You MUST copy D3D12_OptiScaler folder into the OptiScaler folder!",
+    "description": "Updates the DirectX 12 Agility SDK to the version of D3D12_OptiScaler\\D3D12Core.dll (1.615 or newer) Enabling the use of FSR4 on Windows 10 in older titles like Cyberpunk 2077 You MUST copy D3D12_OptiScaler folder into the OptiScaler folder!",
     "default": "false",
     "type": "bool"
   },
@@ -1282,7 +1363,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "DLSS",
     "key": "RenderPresetForAll",
     "label": "Render Preset For All",
-    "description": "Render presets for quality settings Depends on DLSS version, but most recent order is",
+    "description": "Render presets for quality settings Depends on DLSS version, but most recent order is Default (auto) is 0",
     "default": "0",
     "type": "enum",
     "options": [
@@ -1293,7 +1374,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4",
       "5",
       "6",
-      "7"
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15"
     ],
     "optionLabels": {
       "0": "Default",
@@ -1303,7 +1392,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4": "D",
       "5": "E",
       "6": "F",
-      "7": "G"
+      "7": "G",
+      "8": "H",
+      "9": "I",
+      "10": "J",
+      "11": "K",
+      "12": "L",
+      "13": "M",
+      "14": "N",
+      "15": "O"
     }
   },
   {
@@ -1320,7 +1417,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4",
       "5",
       "6",
-      "7"
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15"
     ],
     "optionLabels": {
       "0": "Default",
@@ -1330,7 +1435,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4": "D",
       "5": "E",
       "6": "F",
-      "7": "G"
+      "7": "G",
+      "8": "H",
+      "9": "I",
+      "10": "J",
+      "11": "K",
+      "12": "L",
+      "13": "M",
+      "14": "N",
+      "15": "O"
     },
     "default": "auto",
     "inheritedFrom": "RenderPresetForAll"
@@ -1349,7 +1462,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4",
       "5",
       "6",
-      "7"
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15"
     ],
     "optionLabels": {
       "0": "Default",
@@ -1359,7 +1480,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4": "D",
       "5": "E",
       "6": "F",
-      "7": "G"
+      "7": "G",
+      "8": "H",
+      "9": "I",
+      "10": "J",
+      "11": "K",
+      "12": "L",
+      "13": "M",
+      "14": "N",
+      "15": "O"
     },
     "default": "auto",
     "inheritedFrom": "RenderPresetDLAA"
@@ -1378,7 +1507,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4",
       "5",
       "6",
-      "7"
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15"
     ],
     "optionLabels": {
       "0": "Default",
@@ -1388,7 +1525,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4": "D",
       "5": "E",
       "6": "F",
-      "7": "G"
+      "7": "G",
+      "8": "H",
+      "9": "I",
+      "10": "J",
+      "11": "K",
+      "12": "L",
+      "13": "M",
+      "14": "N",
+      "15": "O"
     },
     "default": "auto",
     "inheritedFrom": "RenderPresetUltraQuality"
@@ -1407,7 +1552,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4",
       "5",
       "6",
-      "7"
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15"
     ],
     "optionLabels": {
       "0": "Default",
@@ -1417,7 +1570,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4": "D",
       "5": "E",
       "6": "F",
-      "7": "G"
+      "7": "G",
+      "8": "H",
+      "9": "I",
+      "10": "J",
+      "11": "K",
+      "12": "L",
+      "13": "M",
+      "14": "N",
+      "15": "O"
     },
     "default": "auto",
     "inheritedFrom": "RenderPresetQuality"
@@ -1436,7 +1597,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4",
       "5",
       "6",
-      "7"
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15"
     ],
     "optionLabels": {
       "0": "Default",
@@ -1446,7 +1615,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4": "D",
       "5": "E",
       "6": "F",
-      "7": "G"
+      "7": "G",
+      "8": "H",
+      "9": "I",
+      "10": "J",
+      "11": "K",
+      "12": "L",
+      "13": "M",
+      "14": "N",
+      "15": "O"
     },
     "default": "auto",
     "inheritedFrom": "RenderPresetBalanced"
@@ -1465,7 +1642,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4",
       "5",
       "6",
-      "7"
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15"
     ],
     "optionLabels": {
       "0": "Default",
@@ -1475,7 +1660,15 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
       "4": "D",
       "5": "E",
       "6": "F",
-      "7": "G"
+      "7": "G",
+      "8": "H",
+      "9": "I",
+      "10": "J",
+      "11": "K",
+      "12": "L",
+      "13": "M",
+      "14": "N",
+      "15": "O"
     },
     "default": "auto",
     "inheritedFrom": "RenderPresetPerformance"
@@ -1500,7 +1693,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "DLSSD",
     "key": "RenderPresetForAll",
     "label": "Render Preset For All",
-    "description": "Render presets for quality settings Depends on DLSSD version, but most recent order is",
+    "description": "Render presets for quality settings Depends on DLSSD version, but most recent order is Default (auto) is 0",
     "default": "0",
     "type": "enum",
     "options": [
@@ -1683,7 +1876,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "DispatchFlags",
     "label": "Dispatch Flags",
     "description": "Any set of flags is accepted, for example 0x14100000 For reference https://github.com/artur-graniszewski/dlss-enabler-main/blob/a92464d468eb0d91ae17befa66c6bf6229f20b9f/Utils/DlssgProxy.cpp#L1033",
-    "default": "0x10000000 (IGNORE_UI_TEXTURE)",
+    "default": "0x10000000",
     "type": "string"
   },
   {
@@ -1698,8 +1891,8 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "Libraries",
     "key": "OptiDllPath",
     "label": "Opti Dll Path",
-    "description": "Main folder for OptiScaler to check dll files below",
-    "default": ".\\OptiScaler",
+    "description": "Relative paths in this section are based on OptiScaler's folder Main folder for OptiScaler to check dll files below",
+    "default": ".\\OptiScaler, or OptiScaler's folder if it doesn't exist",
     "type": "string"
   },
   {
@@ -1714,7 +1907,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "Libraries",
     "key": "NvngxDlssPath",
     "label": "Nvngx Dlss Path",
-    "description": "nvngx_dlss.dll",
+    "description": "nvngx_dlss.dll or its folder",
     "default": "auto",
     "type": "string"
   },
@@ -1770,7 +1963,23 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "Libraries",
     "key": "FfxVkPath",
     "label": "Ffx Vk Path",
-    "description": "amd_fidelityfx_vk.dll",
+    "description": "amd_fidelityfx_vk.dll or amd_fidelityfx_loader_vk.dll",
+    "default": "auto",
+    "type": "string"
+  },
+  {
+    "section": "Libraries",
+    "key": "FfxVkSRPath",
+    "label": "Ffx Vk SR Path",
+    "description": "amd_fidelityfx_upscaler_vk.dll",
+    "default": "auto",
+    "type": "string"
+  },
+  {
+    "section": "Libraries",
+    "key": "FfxVkFGPath",
+    "label": "Ffx Vk FG Path",
+    "description": "amd_fidelityfx_framegeneration_vk.dll",
     "default": "auto",
     "type": "string"
   },
@@ -1819,7 +2028,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "OverlayMenu",
     "label": "Overlay Menu",
     "description": "Enables new Overlay ImGui menus without this option OptiScaler will disable all FG features",
-    "default": "when OptiScaler is nvngx.dll false otherwise true",
+    "default": "true",
     "type": "bool"
   },
   {
@@ -1845,7 +2054,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "ShortcutKey",
     "label": "Shortcut Key",
     "description": "Shortcut key for opening menu For all keycode values, you can check this address Match Description with key Value https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes Integer value - Default (auto) is 0x2D which equals VK_INSERT/Insert key, previous default key was 0x24 -> VK_HOME/Home key If you want to use e.g. VK_BACK/Backspace key, that would be 0x08 - set ShortcutKey=0x08",
-    "default": "auto",
+    "default": "0x2D",
     "type": "keycode"
   },
   {
@@ -1900,48 +2109,85 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "Menu",
     "key": "FpsScale",
     "label": "Fps Scale",
-    "description": "In-game FPS Overlay scale",
+    "description": "In-game FPS Overlay scale, independent from the menu scale when set",
     "default": "using the same scale as menu",
     "type": "float",
     "min": 0.5,
-    "max": 2.0
+    "max": 3.0
   },
   {
     "section": "Menu",
     "key": "FpsOverlayPos",
     "label": "Fps Overlay Pos",
-    "description": "FPS overlay position",
-    "default": "0",
-    "type": "enum",
-    "options": [
-      "0",
-      "1",
-      "2"
-    ],
-    "optionLabels": {
-      "0": "Top Left",
-      "1": "Top Right",
-      "2": "Bottom Left"
-    }
-  },
-  {
-    "section": "Menu",
-    "key": "FpsOverlayType",
-    "label": "Fps Overlay Type",
-    "description": "FPS overlay type",
+    "description": "FPS overlay position 0 to 6 - Default (auto) is 0",
     "default": "0",
     "type": "enum",
     "options": [
       "0",
       "1",
       "2",
-      "3"
+      "3",
+      "4",
+      "5",
+      "6"
+    ],
+    "optionLabels": {
+      "0": "Top Left",
+      "1": "Top Right",
+      "2": "Bottom Left",
+      "3": "Bottom Right",
+      "4": "Top Center",
+      "5": "Bottom Center",
+      "6": "Custom (FpsOverlayPosX/Y)"
+    }
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayPosX",
+    "label": "Fps Overlay Pos X",
+    "description": "FPS overlay position when FpsOverlayPos is 6, 0.0 is left/top and 1.0 right/bottom of the screen",
+    "default": "0.0",
+    "type": "float",
+    "min": 0.0,
+    "max": 1.0
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayPosY",
+    "label": "Fps Overlay Pos Y",
+    "description": "",
+    "type": "float",
+    "min": 0.0,
+    "max": 1.0,
+    "default": "auto",
+    "inheritedFrom": "FpsOverlayPosX"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayType",
+    "label": "Fps Overlay Type",
+    "description": "FPS overlay type Each type before Custom is a preset of the rows, Custom shows FpsOverlayRows 7 = Custom 0 to 7 - Default (auto) is 5",
+    "default": "5",
+    "type": "enum",
+    "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
     ],
     "optionLabels": {
       "0": "Just FPS",
       "1": "Simple",
       "2": "Detailed",
-      "3": "Detailed + Graph"
+      "3": "Detailed + Graph",
+      "4": "Full",
+      "5": "Full + Graph",
+      "6": "Low latency timings",
+      "7": "Custom"
     }
   },
   {
@@ -1949,7 +2195,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "FpsShortcutKey",
     "label": "Fps Shortcut Key",
     "description": "Shortcut key for FPS overlay https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes Integer value - Default (auto) is 0x21 -> VK_PRIOR/Page up key",
-    "default": "auto",
+    "default": "0x21",
     "type": "keycode"
   },
   {
@@ -1957,7 +2203,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "FpsCycleShortcutKey",
     "label": "Fps Cycle Shortcut Key",
     "description": "Shortcut key for FPS overlay type cycle https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes Integer value - Default (auto) is 0x22 -> VK_NEXT/Page down key",
-    "default": "auto",
+    "default": "0x22",
     "type": "keycode"
   },
   {
@@ -1970,9 +2216,217 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
   },
   {
     "section": "Menu",
+    "key": "FpsOverlayShowRatio",
+    "label": "Fps Overlay Show Ratio",
+    "description": "Shows the current upscale ratio (and render -> output resolution) in the FPS overlay types from Simple to Low latency timings, Custom has the upscale row for it. Updated in real time, so dynamic resolution changes are visible",
+    "default": "false",
+    "type": "bool"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayCompactLabels",
+    "label": "Fps Overlay Compact Labels",
+    "description": "Shorter labels in the FPS overlay (UPS, FT, UT...), for a narrower overlay",
+    "default": "false",
+    "type": "bool"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayHideAverages",
+    "label": "Fps Overlay Hide Averages",
+    "description": "Only the current values in the FPS overlay, without the averages next to FPS, frame time and upscaler time",
+    "default": "false",
+    "type": "bool"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayHideApi",
+    "label": "Fps Overlay Hide Api",
+    "description": "Hides the API (e.g. D3D12, VLK) from the FPS row in the FPS overlay",
+    "default": "false",
+    "type": "bool"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayHideUpscaler",
+    "label": "Fps Overlay Hide Upscaler",
+    "description": "Hides the upscaler info (e.g. DLSS -> FSR 4.1.2) at the end of the FPS row in the FPS overlay",
+    "default": "false",
+    "type": "bool"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayRows",
+    "label": "Fps Overlay Rows",
+    "description": "Rows of the Custom FPS overlay type in their order, comma separated, a row starting with - is hidden: fps, upscale, frametime, frametimegraph, upscaler, upscalergraph, lowlatency",
+    "default": "the rows of Full + Graph",
+    "type": "string"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayFpsRow",
+    "label": "Fps Overlay Fps Row",
+    "description": "What the FPS row of the Custom FPS overlay type shows with the FPS The API, frame generation and upscaler are shown with 1 and 2",
+    "default": "2",
+    "type": "enum",
+    "options": [
+      "0",
+      "1",
+      "2"
+    ],
+    "optionLabels": {
+      "0": "Just FPS",
+      "1": "Frame time",
+      "2": "Average FPS"
+    }
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayRowSpacing",
+    "label": "Fps Overlay Row Spacing",
+    "description": "Space between the FPS overlay rows in pixels, before FpsScale",
+    "default": "twice the item spacing",
+    "type": "float",
+    "min": 0.0,
+    "max": 32.0
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayUpdateInterval",
+    "label": "Fps Overlay Update Interval",
+    "description": "How often the FPS overlay's FPS, frame time and upscaler time change in milliseconds, averaged in between so they can be read. 0 updates them every frame",
+    "default": "0.0",
+    "type": "float",
+    "min": 0.0,
+    "max": 1000.0
+  },
+  {
+    "section": "Menu",
     "key": "FpsOverlayAlpha",
     "label": "Fps Overlay Alpha",
     "description": "FPS Overlay background alpha",
+    "default": "0.45",
+    "type": "float",
+    "min": 0.0,
+    "max": 1.0
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayGraphHeight",
+    "label": "Fps Overlay Graph Height",
+    "description": "FPS Overlay graph height multiplier",
+    "default": "1.0",
+    "type": "float",
+    "min": 0.5,
+    "max": 3.0
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayFont",
+    "label": "Fps Overlay Font",
+    "description": "FPS Overlay font, a file name in C:\\Windows\\Fonts (e.g. segoeui.ttf) or a full path",
+    "default": "the menu font",
+    "type": "string"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayFontSize",
+    "label": "Fps Overlay Font Size",
+    "description": "FPS Overlay font size in pixels, before FpsScale",
+    "default": "the menu font size",
+    "type": "float",
+    "min": 8.0,
+    "max": 48.0
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayLetterSpacing",
+    "label": "Fps Overlay Letter Spacing",
+    "description": "FPS Overlay extra horizontal spacing between characters in pixels",
+    "default": "0.0",
+    "type": "float",
+    "min": -2.0,
+    "max": 8.0
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayLabelScale",
+    "label": "Fps Overlay Label Scale",
+    "description": "FPS Overlay size of the labels (names like FPS:) and values (numbers), multiplies the font size",
+    "default": "1.0",
+    "type": "float",
+    "min": 0.5,
+    "max": 2.0
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayValueScale",
+    "label": "Fps Overlay Value Scale",
+    "description": "",
+    "type": "float",
+    "min": 0.5,
+    "max": 2.0,
+    "default": "auto",
+    "inheritedFrom": "FpsOverlayLabelScale"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayLabelColor",
+    "label": "Fps Overlay Label Color",
+    "description": "FPS Overlay colors as 0xRRGGBB, used when OverlaysUseTheme is false",
+    "default": "0xeaeaea",
+    "type": "string"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayValueColor",
+    "label": "Fps Overlay Value Color",
+    "description": "",
+    "type": "string",
+    "default": "auto",
+    "inheritedFrom": "FpsOverlayLabelColor"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayGraphColor",
+    "label": "Fps Overlay Graph Color",
+    "description": "",
+    "type": "string",
+    "default": "auto",
+    "inheritedFrom": "FpsOverlayValueColor"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayBGColor",
+    "label": "Fps Overlay BG Color",
+    "description": "",
+    "type": "string",
+    "default": "auto",
+    "inheritedFrom": "FpsOverlayGraphColor"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayShadow",
+    "label": "Fps Overlay Shadow",
+    "description": "FPS Overlay text shadow",
+    "default": "1",
+    "type": "enum",
+    "options": [
+      "0",
+      "1",
+      "2"
+    ],
+    "optionLabels": {
+      "0": "Off",
+      "1": "Shadow",
+      "2": "Outline"
+    }
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayShadowStrength",
+    "label": "Fps Overlay Shadow Strength",
+    "description": "FPS Overlay text shadow thickness and darkness, outline thickness",
     "default": "0.4",
     "type": "float",
     "min": 0.0,
@@ -1980,11 +2434,39 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
   },
   {
     "section": "Menu",
+    "key": "FpsOverlayShadowColor",
+    "label": "Fps Overlay Shadow Color",
+    "description": "FPS Overlay text shadow or outline color as 0xRRGGBB",
+    "default": "0x000000",
+    "type": "string"
+  },
+  {
+    "section": "Menu",
+    "key": "FpsOverlayRounding",
+    "label": "Fps Overlay Rounding",
+    "description": "FPS Overlay corner radius in pixels, 0 is square",
+    "default": "2.0",
+    "type": "float",
+    "min": 0.0,
+    "max": 16.0
+  },
+  {
+    "section": "Menu",
     "key": "FGShortcutKey",
     "label": "FG Shortcut Key",
     "description": "Shortcut key for FG enabled/disabled https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes Integer value - Default (auto) is 0x23 -> VK_END/End key",
-    "default": "auto",
+    "default": "0x23",
     "type": "keycode"
+  },
+  {
+    "section": "Menu",
+    "key": "Rounding",
+    "label": "Rounding",
+    "description": "Menu corner radius in pixels, 0 is square",
+    "default": "2.0",
+    "type": "float",
+    "min": 0.0,
+    "max": 16.0
   },
   {
     "section": "Menu",
@@ -2082,25 +2564,37 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "Spoofing",
     "key": "SpoofedVendorId",
     "label": "Spoofed Vendor Id",
-    "description": "VendorID to spoof",
+    "description": "VendorID to spoof Integer value - Default (auto) is 0x10de",
     "default": "0x10de",
     "type": "enum",
     "options": [
-      "8086",
-      "1002"
+      "0x10de",
+      "0x8086",
+      "0x1002"
     ],
     "optionLabels": {
-      "8086": "Intel",
-      "1002": "AMD"
+      "0x10de": "Nvidia",
+      "0x8086": "Intel",
+      "0x1002": "AMD"
     }
   },
   {
     "section": "Spoofing",
     "key": "SpoofedDeviceId",
     "label": "Spoofed Device Id",
-    "description": "DeviceID to spoof 0x2684 = 4090 | 0xE20B = B580 | 0x7550 9070 XT",
-    "default": "0x2684 (4090)",
-    "type": "int"
+    "description": "DeviceID to spoof Integer value - Default (auto) is 0x2684 (4090)",
+    "default": "0x2684",
+    "type": "enum",
+    "options": [
+      "0x2684",
+      "0xE20B",
+      "0x7550"
+    ],
+    "optionLabels": {
+      "0x2684": "4090",
+      "0xE20B": "B580",
+      "0x7550": "9070 XT"
+    }
   },
   {
     "section": "Spoofing",
@@ -2314,9 +2808,19 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "fakenvapi",
     "key": "LatencyFlexMode",
     "label": "Latency Flex Mode",
-    "description": "Controls how latencyflex works 0 = conservative 1 = aggressive, will improve latency but in some cases will lower fps more than expected 2 = use reflex frame ids, some games are not compatible (i.e. cyberpunk) and will fallback to aggressive",
+    "description": "Controls how latencyflex works 0 = conservative 1 = aggressive, will improve latency but in some cases will lower fps more than expected 2 = use reflex frame ids, some games are not compatible (i.e. cyberpunk) and will fallback to aggressive Default (auto) is 0",
     "default": "0",
-    "type": "string"
+    "type": "enum",
+    "options": [
+      "0",
+      "1",
+      "2"
+    ],
+    "optionLabels": {
+      "0": "conservative",
+      "1": "aggressive, will improve latency but in some cases will lower fps more than expected",
+      "2": "use reflex frame ids, some games are not compatible (i.e. cyberpunk) and will fallback to aggressive"
+    }
   },
   {
     "section": "fakenvapi",
@@ -2402,7 +2906,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "Sharpness",
     "key": "Shader",
     "label": "Shader",
-    "description": "Options are: RCAS - AMD's Robust Contrast-Adaptive Sharpening DA - Enables Depth-based edge detection for sharpening. Reduces sharpening across object boundaries to prevent halos and artifacts. The farther away is the object, the more sharpening is applied (limited to 1.0) Recommended for scenes with complex geometry or upscaling. LCDA - Local contrast version of the above DA",
+    "description": "Options are: RCAS - AMD's Robust Contrast-Adaptive Sharpening DA - Enables Depth-based edge detection for sharpening. Reduces sharpening across object boundaries to prevent halos and artifacts. The farther away is the object, the more sharpening is applied (limited to 1.0) Recommended for scenes with complex geometry or upscaling. DAS - Depth-aware directional adaptive luma sharpener. Uses the same depth rejection as DA, smarter sharpening with fewer artifacts but heavier. BABA - Small neural network sharpener ported from BaBa_Sharpen_Neural.fx (ReShade Baba). Only touches luma, skips aliased edges and fireflies. Strength 0.5 matches the Intensity 1.0 of the ReShade shader. Dx11, Dx12 & Vulkan OPTI - OptiSharpen, small neural network sharpener trained for OptiScaler. Only touches luma, same maths for SDR and HDR. Strength 0.5 is the trained strength. Dx11, Dx12 & Vulkan",
     "default": "rcas",
     "type": "string"
   },
@@ -2419,7 +2923,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "Sharpness",
     "label": "Sharpness",
     "description": "Strength of Sharpening,",
-    "default": "0.3",
+    "default": "0.4",
     "type": "float",
     "min": 0.0,
     "max": 1.0
@@ -2446,7 +2950,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "OutputScaling",
     "key": "Downscaler",
     "label": "Downscaler",
-    "description": "Downscaler to use for Output Scaling",
+    "description": "Downscaler to use for Output Scaling 0 to 7 - Default (auto) is 0 (FSR1)",
     "default": "0",
     "type": "enum",
     "options": [
@@ -2491,7 +2995,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "MotionSharpness",
     "label": "Motion Sharpness",
     "description": "Sharpening will be added or removed according to motion length",
-    "default": "0.4",
+    "default": "0.2",
     "type": "float",
     "min": -1.3,
     "max": 1.3
@@ -2528,7 +3032,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "CAS",
     "key": "Contrast",
     "label": "Contrast",
-    "description": "Contrast based sharpening value Higher values increases sharpness at high contrast areas. High values might cause graphical GLITCHES when used with high sharpness values !!!",
+    "description": "Contrast based sharpening value Lowers sharpness at high contrast areas. High values might cause graphical GLITCHES when used with high sharpness values !!!",
     "default": "0.0",
     "type": "float",
     "min": 0.0,
@@ -2569,6 +3073,50 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "description": "Clamps the final image to the [0, 1] range. Prevents overshoot artifacts such as bright halos or negative colors. Recommended for LDR pipelines; optional for HDR depending on tone-mapping.",
     "default": "false",
     "type": "bool"
+  },
+  {
+    "section": "CAS",
+    "key": "BabaModel",
+    "label": "Baba Model",
+    "description": "Neural model used by the BABA sharpener 0 - Model A, standard sharpening 1 - Model B, edge-enhanced",
+    "default": "0",
+    "type": "string"
+  },
+  {
+    "section": "CAS",
+    "key": "BabaEdgeResponse",
+    "label": "Baba Edge Response",
+    "description": "How BABA adapts the sharpening to detected edges Negative values smooth edges, positive values enhance them, 0 is uniform",
+    "default": "0.0",
+    "type": "float",
+    "min": -1.0,
+    "max": 1.0
+  },
+  {
+    "section": "CAS",
+    "key": "BabaDebugView",
+    "label": "Baba Debug View",
+    "description": "Debug view of the BABA sharpener 0 - Normal, 1 - Sharpening map only, 2 - Residual map",
+    "default": "0",
+    "type": "string"
+  },
+  {
+    "section": "CAS",
+    "key": "OptiSharpenModel",
+    "label": "Opti Sharpen Model",
+    "description": "Neural model used by the OPTI sharpener 0 - Natural D10, natural sharpening 1 - Crisp D10 p50, stronger 2 - Natural D10 in half precision written for packed math (fp16 packed, faster on Dx12 / Vulkan) 3 - Crisp D10 p50 in half precision written for packed math (fp16 packed, faster on Dx12 / Vulkan) Each precision is its own shader. Dx11 runs the fp16 packed ones in fp32. All use a 25 tap (5x5) window and overshoot the local range by up to 15%. Each model scales the strength (Natural x0.75, Crisp x1.0), the top of the slider is its best point",
+    "default": "0",
+    "type": "int",
+    "min": 0,
+    "max": 3
+  },
+  {
+    "section": "CAS",
+    "key": "OptiSharpenDebugView",
+    "label": "Opti Sharpen Debug View",
+    "description": "Debug view of the OPTI sharpener 0 - Normal, 1 - Sharpening map, 2 - Change magnitude",
+    "default": "0",
+    "type": "string"
   },
   {
     "section": "Magnifier",
@@ -2660,7 +3208,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "section": "Log",
     "key": "LogLevel",
     "label": "Log Level",
-    "description": "Verbosity level of file logs",
+    "description": "Verbosity level of file logs Default (auto) is 0 = Trace",
     "default": "0",
     "type": "enum",
     "options": [
@@ -2704,6 +3252,14 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
   },
   {
     "section": "Log",
+    "key": "D3D12DRED",
+    "label": "D3 D12 DRED",
+    "description": "D3D12 Device Removed Extended Data: turns on auto breadcrumbs and page fault reporting before the game creates its D3D12 device, and logs the pending command lists and the faulting allocations once the device is removed. Costs some GPU time, only for chasing a device removal. The environment variable OPTISCALER_DRED=1 does the same",
+    "default": "false",
+    "type": "bool"
+  },
+  {
+    "section": "Log",
     "key": "OpenConsole",
     "label": "Open Console",
     "description": "Open console window for logs",
@@ -2731,7 +3287,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "LogAsync",
     "label": "Log Async",
     "description": "Enables Async logging",
-    "default": "true",
+    "default": "false",
     "type": "bool"
   },
   {
@@ -2739,10 +3295,18 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "LogAsyncThreads",
     "label": "Log Async Threads",
     "description": "Async logging threads",
-    "default": "1",
+    "default": "4",
     "type": "int",
     "min": 1,
     "max": 8
+  },
+  {
+    "section": "Log",
+    "key": "CreateDumps",
+    "label": "Create Dumps",
+    "description": "Writes a dump next to the log (or to the temp folder when it can't) on a crash or when the game ends itself with an error code. Crashes are caught before the game's own handlers, a game that handles them itself can get a dump that isn't a crash (at most 3)",
+    "default": "false",
+    "type": "bool"
   },
   {
     "section": "InitFlags",
@@ -2782,6 +3346,14 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "label": "Display Resolution",
     "description": "Force add HIGH_RES_MV flag to init flags",
     "default": "DLSS value",
+    "type": "bool"
+  },
+  {
+    "section": "InitFlags",
+    "key": "DynamicResolution",
+    "label": "Dynamic Resolution",
+    "description": "Force add ENABLE_DYNAMIC_RESOLUTION flag to init flags, only used by FSR",
+    "default": "game's FSR value, false with other inputs",
     "type": "bool"
   },
   {
@@ -2936,6 +3508,28 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "max": 3
   },
   {
+    "section": "V-Sync",
+    "key": "VulkanPresentMode",
+    "label": "Vulkan Present Mode",
+    "description": "Vulkan present mode override, VkPresentModeKHR value. Can be changed live from the menu. 0 = Immediate (V-Sync Off), 1 = Mailbox, 2 = FIFO (V-Sync On), 3 = FIFO Relaxed, 1000361000 = FIFO Latest Ready - Default (auto) is the game's",
+    "default": "the game's",
+    "type": "enum",
+    "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "1000361000"
+    ],
+    "optionLabels": {
+      "0": "Immediate (V-Sync Off)",
+      "1": "Mailbox",
+      "2": "FIFO (V-Sync On)",
+      "3": "FIFO Relaxed",
+      "1000361000": "FIFO Latest Ready"
+    }
+  },
+  {
     "section": "Anisotropy",
     "key": "AnisotropyOverride",
     "label": "Anisotropy Override",
@@ -3041,14 +3635,6 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
   },
   {
     "section": "Hotfix",
-    "key": "ManualInputPolling",
-    "label": "Manual Input Polling",
-    "description": "Use manual input polling instead of hooking WndProc Might help games which does not capture inputs properly As a downside it will not be able to block inputs when menu is open",
-    "default": "false",
-    "type": "bool"
-  },
-  {
-    "section": "Hotfix",
     "key": "SimulateWaitableObject",
     "label": "Simulate Waitable Object",
     "description": "Simulate waitable object event signals for FG swapchain",
@@ -3068,7 +3654,7 @@ export const GENERATED_OPTIONS: OptionMeta[] = [
     "key": "PreferDedicatedGpu",
     "label": "Prefer Dedicated Gpu",
     "description": "OptiScaler will try to force High Performance GPU",
-    "default": "false",
+    "default": "true",
     "type": "bool"
   },
   {

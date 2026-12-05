@@ -20,6 +20,21 @@
    "member": "AnisotropySkipPointFilter",
    "read": "Bool"
   },
+  "CAS.BabaDebugView": {
+   "kind": "int",
+   "member": "BabaNeuralDebugView",
+   "read": "Int"
+  },
+  "CAS.BabaEdgeResponse": {
+   "kind": "float",
+   "member": "BabaNeuralEdgeResponse",
+   "read": "Float"
+  },
+  "CAS.BabaModel": {
+   "kind": "int",
+   "member": "BabaNeuralModel",
+   "read": "Int"
+  },
   "CAS.Contrast": {
    "kind": "float",
    "member": "Contrast",
@@ -69,6 +84,16 @@
    "kind": "float",
    "member": "MotionThreshold",
    "read": "Float"
+  },
+  "CAS.OptiSharpenDebugView": {
+   "kind": "int",
+   "member": "OptiSharpenDebugView",
+   "read": "Int"
+  },
+  "CAS.OptiSharpenModel": {
+   "kind": "int",
+   "member": "OptiSharpenModel",
+   "read": "Int"
   },
   "CAS.SharpenerDebug": {
    "kind": "bool",
@@ -424,6 +449,11 @@
    "kind": "int",
    "member": "FGFlipMeterInterpolationCount",
    "read": "Int"
+  },
+  "FlipMeter.TargetFps": {
+   "kind": "float",
+   "member": "FGFlipMeterTargetFps",
+   "read": "Float"
   },
   "FrameGen.AllowedFrameAhead": {
    "kind": "int",
@@ -853,6 +883,11 @@
   "Log.CreateDumps": {
    "kind": "bool",
    "member": "CreateDumps",
+   "read": "Bool"
+  },
+  "Log.D3D12DRED": {
+   "kind": "bool",
+   "member": "LogD3D12Dred",
    "read": "Bool"
   },
   "Log.DebugWait": {

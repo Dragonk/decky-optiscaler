@@ -457,8 +457,19 @@ def _score_exe(exe, game_root):
 
     if name in EXE_NAME_BLACKLIST:
         return -1000.0
+    # A store client is never the renderer, whatever it is called this year.
+    if name in launchers.NON_GAME_EXES:
+        return -1000.0
     if any(p in EXE_DIR_BLACKLIST for p in parts):
         # Engine/Binaries/Win64 is the Unreal *engine* folder, never the game.
+        return -1000.0
+    # The folder OptiScaler would be written into has to be one game's, not a
+    # container shared by every install: Program Files, drive_c, a store's
+    # launcher directory, or a system folder.
+    if exe.parent.name.lower() in launchers.SHARED_DIR_NAMES:
+        return -1000.0
+    if any(p in ("windows", "system32", "syswow64", "winsxs", "programdata",
+                 "users", "user", "public") for p in rel.parts):
         return -1000.0
 
     # Unreal: <Project>/Binaries/Win64/<Project>-Win64-Shipping.exe
@@ -558,7 +569,7 @@ def _launcher_shortcut(home, appid, exe=None, start_dir=None, name=None):
     else:
         exe = _unquote(exe or "")
         options = ""
-    game = launchers.resolve_shortcut(exe, start_dir, options, name)
+    game = launchers.resolve_shortcut(exe, start_dir, options, name, home)
     if not game:
         # Second opinion for the caller: a wrapper with no game behind it is
         # only allowed the plain fallback when it is not one of the launchers'
