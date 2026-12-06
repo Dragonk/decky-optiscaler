@@ -47,7 +47,9 @@ for the Xbox Ally X.
   game, but nothing added while it runs is. Its backend also scrubs
   `WINEDLLOVERRIDES` inherited from Steam's launch options — only the options
   configured inside Xodus reach the game, and Xodus already forces the
-  native `dxgi.dll` its runtime loads from the view. The live panel offers
+  native `dxgi.dll` its runtime loads from the view. Install OptiScaler as
+  `dxgi.dll` for Nexus titles: a proxy under another name (for example
+  `version.dll`) will not be loaded because Nexus discards the Steam overrides. The live panel offers
   `Check Xodus launch views`: run it while the game is up and it reads the
   view the executable actually started from — found next to the game's root,
   which may sit several levels above the folder the panel manages — reporting
