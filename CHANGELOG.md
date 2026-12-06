@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.0.34] - 2026-12-06
+
+### Fixed
+
+- **Launcher-aware install paths now resolve the real game folder across
+  drives.** Windows drive letters are mapped through the Proton prefix's own
+  `dosdevices` links instead of always `drive_c`, so a Ubisoft, Epic, EA or GOG
+  game on an SD card or second drive no longer falls through.
+- **No more wrong-game fallback.** When a store id or title is supplied and
+  matches nothing, the resolver returns no folder instead of the only entry it
+  happens to see. That single-entry fallback could install OptiScaler into a
+  different game on the same prefix.
+- **Nexus Launcher's own shortcut is refused.** It no longer resolves to the
+  shared games root, where the UI could pick an arbitrary game. A Nexus game
+  whose recorded executable is missing is also refused instead of guessed.
+- **EA, Amazon and GOG shortcuts are exact.** `EALaunchHelper.exe` is
+  recognised, EA Desktop containers are not offered as games, Amazon
+  `amazon-games://play/<asin>` and its install database are read, and GOG
+  Galaxy's `/gameId=` + `/path=` form is used directly.
+- **Heroic games resolve without `GamesConfig`.** The resolver reads Heroic's
+  per-store installed records and sideload library, including nested install
+  paths.
+- **Nexus custom profiles and offline views.** Direct `--launch-game` shortcuts
+  honour `--nexus-profile`, and `xodus-offline-*` fallback views are found.
+- **Unreal GDK builds.** `Binaries/WinGDK` is scored like `Win64` for PC Game
+  Pass titles.
+
+### Changed
+
+- `package.json` now declares `Dragonk/decky-optiscaler` instead of the
+  upstream repository, so DeckyHub can verify this fork's installed copy.
+
 Newest first. Each release ships `Decky OptiScaler.zip` for Decky Loader's
 *Install from URL* (Developer mode), and bundles **OptiScaler 10.0.0-pre1** (nightly 2026-11-16).
 

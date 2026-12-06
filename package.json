@@ -1,6 +1,6 @@
 {
   "name": "decky-optiscaler",
-  "version": "0.0.33",
+  "version": "0.0.34",
   "description": "Manage OptiScaler per game from the Steam Deck UI, without the in-game overlay",
   "type": "module",
   "scripts": {
@@ -17,16 +17,16 @@
     "fsr",
     "upscaling"
   ],
-  "author": "kmilovm91722",
+  "author": "Dragonk",
   "license": "BSD-3-Clause",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/danielcamilo1/decky-optiscaler.git"
+    "url": "git+https://github.com/Dragonk/decky-optiscaler.git"
   },
   "bugs": {
-    "url": "https://github.com/danielcamilo1/decky-optiscaler/issues"
+    "url": "https://github.com/Dragonk/decky-optiscaler/issues"
   },
-  "homepage": "https://github.com/danielcamilo1/decky-optiscaler#readme",
+  "homepage": "https://github.com/Dragonk/decky-optiscaler#readme",
   "devDependencies": {
     "@decky/rollup": "^1.0.2",
     "@decky/ui": "^4.16.5",

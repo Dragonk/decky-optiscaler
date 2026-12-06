@@ -472,8 +472,10 @@ def _score_exe(exe, game_root):
                  "users", "user", "public") for p in rel.parts):
         return -1000.0
 
-    # Unreal: <Project>/Binaries/Win64/<Project>-Win64-Shipping.exe
-    if "binaries" in parts and ("win64" in parts or "win32" in parts):
+    # Unreal: <Project>/Binaries/Win64/<Project>-Win64-Shipping.exe, and the
+    # GDK (PC Game Pass) flavour under WinGDK/.
+    if "binaries" in parts and ("win64" in parts or "win32" in parts
+                                or "wingdk" in parts):
         score += 100
         if name.endswith("-win64-shipping.exe"):
             score += 50
@@ -495,7 +497,9 @@ def _score_exe(exe, game_root):
     if any(word in name for word in ("launcher", "prelauncher", "setup", "config", "editor",
                                      "server", "benchmark", "crash", "helper", "unins")):
         score -= 70
-    if any(word in parts for word in ("bin", "binaries", "win64", "x64", "retail", "game")):
+    if any(word in parts for word in (
+            "bin", "bin64", "binaries", "win64", "win32", "wingdk", "x64",
+            "retail", "game")):
         score += 15
 
     try:

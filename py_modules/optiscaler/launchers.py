@@ -22,17 +22,28 @@ This module resolves such a shortcut to a folder that actually holds games:
   has nothing.
 * EA, Battle.net, Amazon and GOG are matched the same way, by the store's own
   record: EA's registry/``Origin Games`` and ``ProgramData/EA Desktop``,
-  Battle.net's ``Battle.net.config`` Games/InstallPath entries, GOG's
-  ``GOG.com\\Games\\<id>`` registry keys and per-game ``goggame-*.info``, and
-  Amazon's library folder. When the id or name does not match, the folder is
-  chosen only if the dedicated games root holds exactly one game.
+  Battle.net's ``Battle.net.config`` Games/InstallPath entries and registry,
+  GOG's ``GOG.com\\Games\\<id>`` registry keys, ``goggame-*.info`` files and the
+  executable path its Galaxy shortcut names, and Amazon's library folder and
+  ``GameInstallInfo.sqlite`` (which records the ASIN and the real install
+  directory, whatever drive it is on). When the id or name does not match, the
+  folder is chosen only if the dedicated games root holds exactly one game.
 * Heroic Launcher is native Linux (Flatpak, AppImage or distro package). Its
   shortcuts run a wrapper or ``heroic://`` URI, and the app id names a
-  ``GamesConfig/<appid>.json`` whose ``installPath`` is the game folder.
+  ``GamesConfig/<appid>.json`` whose ``installPath`` is the game folder; the
+  per-store ``installed.json`` files are read too, because GamesConfig is only
+  written once a game has been configured.
 * Xodus Nexus — renamed **Nexus Launcher** in 0.5 — is a native Linux
   AppImage. Its Steam shortcuts are ``/bin/sh`` wrappers around a script the
   launcher generates (``<profile>/shortcuts/launch-game <16-hex id>``), and
-  ``launcher-state.json`` names the game folder.
+  ``launcher-state.json`` names the game folder. A direct ``--launch-game``
+  shortcut may name a custom ``--nexus-profile``, whose state file is read
+  instead of the default profile's.
+
+Windows paths are mapped through the prefix's own ``dosdevices`` links, not
+always through ``drive_c``: a game installed on the SD card is
+``Z:\\run\\media\\...`` in the store's records, and that is the folder Wine
+actually runs it from.
 
 The one rule that matters here: a launcher's own folder, ``Program Files``,
 ``drive_c`` or ``ProgramData`` is never an answer. Failures are silent on
@@ -45,7 +56,7 @@ import os
 import re
 import tempfile
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 # The executables that mean "the target is a launcher, not the game". Every
 # spelling a store has shipped belongs here: a shortcut points at whichever one
@@ -71,6 +82,9 @@ LAUNCHER_EXES = {
     "eadesktop.exe": "ea",
     "eabackgroundservice.exe": "ea",
     "ealauncher.exe": "ea",
+    # NonSteamLaunchers launches every EA game through the helper inside the
+    # EA Desktop folder, not through EADesktop.exe itself.
+    "ealaunchhelper.exe": "ea",
     "origin.exe": "ea",
     "originclient.exe": "ea",
     "amazon games.exe": "amazon",
@@ -99,7 +113,8 @@ LAUNCHER_URI_PREFIXES = tuple(prefix for prefix, _ in LAUNCHER_URIS)
 # Xodus Nexus / Nexus Launcher: a native Linux launcher, so its shortcut is
 # /bin/sh running a script it generated, with the game named by a 16-hex id.
 XODUS_SHORTCUT = re.compile(r"([^\s'\"]*shortcuts/launch-(game|nexus))")
-XODUS_DIRECT = re.compile(r"--launch-game\s+['\"]?([0-9a-f]{16})")
+XODUS_DIRECT = re.compile(r"--launch-game(?:=|\s+)['\"]?([0-9a-f]{16})")
+XODUS_PROFILE = re.compile(r"--nexus-profile(?:=|\s+)['\"]?([^'\"\s]+)")
 XODUS_GAME_ID = re.compile(r"\b([0-9a-f]{16})\b")
 XODUS_STATE = "launcher-state.json"
 XODUS_DEFAULT_SCRIPT = Path(".config") / "xodus-nexus" / "shortcuts" / "launch-game"
@@ -138,8 +153,11 @@ SHARED_DIR_NAMES = {
     "program files", "program files (x86)", "programdata", "drive_c",
     "windows", "windows nt", "system32", "syswow64", "winsxs",
     "common files", "internet explorer", "users", "user", "public",
-    "ubisoft", "ubisoft game launcher", "games", "library",
-    "epic games", "origin games", "ea games", "gog games",
+    "ubisoft", "ubisoft game launcher", "ubisoft connect",
+    "games", "library",
+    "epic games", "epic games launcher", "origin games", "ea games",
+    "electronic arts", "ea desktop", "gog games", "gog galaxy",
+    "amazon games", "battle.net", "blizzard entertainment",
 }
 
 # Names that are never a game's renderer, wherever they turn up.
@@ -152,11 +170,14 @@ NON_GAME_EXES = {
     "ubisoftgamelauncher64.exe", "ubisoftconnectwebcore.exe",
     "uplay.exe", "uplaywebcore.exe",
     "eadesktop.exe", "eabackgroundservice.exe", "ealauncher.exe",
+    "ealaunchhelper.exe", "eaconnect_microsoft.exe", "eaupdater.exe",
+    "igoproxy.exe", "igoproxy64.exe", "originclientservice.exe",
     "origin.exe", "originclient.exe", "battle.net.exe",
     "battle.net launcher.exe", "agent.exe", "blizzardbrowser.exe",
     "epicgameslauncher.exe", "epicgamesupdater.exe", "epicwebhelper.exe",
     "amazon games.exe", "amazon games launcher.exe",
     "galaxy.exe", "galaxyclient.exe", "goggalaxy.exe",
+    "dosbox.exe", "dosbox-x.exe", "dosbox-staging.exe",
     "steam.exe", "steamwebhelper.exe", "gameoverlayui.exe",
     "unins000.exe", "unins001.exe",
 }
@@ -168,8 +189,18 @@ EA_OFFER_URI = re.compile(r"(?:origin2?://[^\s'\"]*?(?:offerIds?|gameId|contentI
                           r"origin://launch/)([^&?'\"\s]+)", re.I)
 BNET_PRODUCT_URI = re.compile(r"bnet://(?:launch|game)/([^/?'\"&\s]+)", re.I)
 BNET_EXEC = re.compile(r"--exec\s*=\s*[\"']?launch\s+([A-Za-z0-9_]+)", re.I)
-AMAZON_ID_URI = re.compile(r"amazon-games://[^\s'\"]*?(?:gameId|productId|appId|id)=([^&?'\"\s]+)", re.I)
+# NonSteamLaunchers writes ``amazon-games://play/<asin>``; the query form is
+# what other tools use. Both name the same product-asin the launcher's SQLite
+# library records.
+AMAZON_ID_URI = re.compile(
+    r"amazon-games://(?:(?:[^\s'\"]*?(?:gameId|productId|appId|id)=)"
+    r"|(?:(?:play|library|games)/))([^&?'\"\s/]+)", re.I)
 GOG_ID_URI = re.compile(r"gog://(?:launch/|game/)?([0-9]+)", re.I)
+# GOG Galaxy's own shortcuts (and NonSteamLaunchers' copies of them) name the
+# game with ``/gameId=`` and, more usefully, spell the executable's Windows
+# path outright.
+GOG_GAME_ID_OPT = re.compile(r"(?:^|[\s/])gameId\s*=\s*(\d+)", re.I)
+GOG_PATH_OPT = re.compile(r"(?:^|\s)/path\s*=\s*\"([^\"]+)\"", re.I)
 HEROIC_APP_URI = re.compile(r"heroic://[^\s'\"]*?(?:appName|app_name|appid|appId|id)=([^&?'\"\s]+)", re.I)
 HEROIC_APP_ENV = re.compile(r"HEROIC_APP_NAME\s*=\s*[\"']?([^\"'\s]+)")
 HEROIC_LAUNCH = re.compile(r"(?:--launch|--game)\s+[\"']?([^\"'\s]+)", re.I)
@@ -200,15 +231,48 @@ def _prefix_drive_c(path):
     return drive_c if drive_c.is_dir() else None
 
 
+def _drive_root(drive, drive_c):
+    """The filesystem root behind a Windows drive letter inside a prefix.
+
+    ``C:`` is ``drive_c``; every other letter is whatever the prefix's
+    ``dosdevices`` says it is -- usually a Wine ``d: -> ../drive_d`` link, or
+    ``z: -> /`` for the Linux filesystem. Reading the prefix's own mapping is
+    the only way a game installed on an SD card (``Z:\\run\\media\\...``) or a
+    second drive resolves to the folder Wine actually runs it from. Guessing
+    ``drive_c`` for every letter is what made those paths look absent.
+    """
+    drive = drive.lower()
+    if drive == "c":
+        return drive_c
+    link = drive_c.parent / "dosdevices" / f"{drive}:"
+    try:
+        if link.exists():
+            resolved = link.resolve()
+            return resolved if resolved.is_dir() else None
+    except OSError:
+        return None
+    # Wine's Z: is the Unix root by convention even when a prefix was written
+    # without the link; every other letter needs its own mapping.
+    if drive == "z":
+        return Path("/")
+    return None
+
+
 def _windows_path(location, drive_c):
-    """``C:\\Program Files\\X`` mapped into the prefix's drive_c."""
+    """``C:\\Program Files\\X`` mapped into the prefix's own drive."""
     text = (location or "").replace("\\", "/").strip().strip('"')
+    # Registry/manifest paths occasionally carry the Win32 extended prefix.
+    text = re.sub(r"^//\?/", "", text)
     parts = [p for p in text.split("/") if p]
+    root = drive_c
     if parts and len(parts[0]) == 2 and parts[0][1] == ":":
+        root = _drive_root(parts[0][0], drive_c)
         parts = parts[1:]
+        if root is None:
+            return None
     if not parts:
         return None
-    return drive_c.joinpath(*parts)
+    return root.joinpath(*parts)
 
 
 def _unescape_registry(text):
@@ -334,6 +398,11 @@ def _normalize_name(text):
     return re.sub(r"[^a-z0-9]", "", (text or "").lower())
 
 
+def _name_tokens(text):
+    return {token for token in re.split(r"[^a-z0-9]+", (text or "").lower())
+            if token}
+
+
 def _name_matches(entry, wanted):
     if not wanted:
         return False
@@ -341,11 +410,28 @@ def _name_matches(entry, wanted):
     want = _normalize_name(wanted)
     if not have or not want:
         return False
-    return have == want or have.startswith(want) or want.startswith(have)
+    if have == want or have.startswith(want) or want.startswith(have):
+        return True
+    # Store titles carry prefixes and editions the folder does not:
+    # "Tom Clancy's Rainbow Six Siege" against a "Rainbow Six Siege" folder,
+    # "New World: Aeternum" against "New World". One title's words containing
+    # the other's is the same statement as the prefix test above, at word
+    # granularity, and it still refuses two unrelated games.
+    have_words = _name_tokens(entry.get("name"))
+    want_words = _name_tokens(wanted)
+    return bool(have_words and want_words
+                and (have_words <= want_words or want_words <= have_words))
 
 
 def _pick_entry(entries, game_id=None, name=None):
-    """Choose one entry by id or name; only a single candidate is unambiguous."""
+    """Choose one entry by id or name; only an unqualified list is unambiguous.
+
+    The single-candidate fallback is for a caller that named nothing at all --
+    a store with exactly one installed game. When an id *or* a name was given
+    and neither matches, this list is not evidence of that game: handing back
+    the only other entry is how a Ubisoft shortcut for a game on the SD card
+    installed OptiScaler into a different game on the internal drive.
+    """
     unique = {}
     for entry in entries:
         if not entry:
@@ -366,6 +452,10 @@ def _pick_entry(entries, game_id=None, name=None):
         matches = [entry for entry in entries if _name_matches(entry, name)]
         if len(matches) == 1:
             return matches[0]
+        if matches:
+            return None
+    if game_id or name:
+        return None
     if len(entries) == 1:
         return entries[0]
     return None
@@ -446,7 +536,7 @@ def _epic_game(command, drive_c, name=None):
 
 
 def _ubisoft_installs(drive_c):
-    """[(install_id, install_dir)] from the prefix's registry and settings."""
+    """[(install_id, install_dir, display_name)] from the prefix's registry."""
     pfx = drive_c.parent
     out = []
     for section, values in _registry_sections(pfx / "system.reg"):
@@ -459,7 +549,8 @@ def _ubisoft_installs(drive_c):
         location = _install_path_from_values(values, ("InstallDir", "Install Location"))
         path = _windows_path(location, drive_c)
         if path and path.is_dir():
-            out.append((install_id, path, values.get("InstallDir") or ""))
+            display = _install_path_from_values(values, ("DisplayName", "Display Name"))
+            out.append((install_id, path, display or ""))
     # Ubisoft moved the install list into settings.json in some versions. It
     # names the games folder rather than a game, so it is used as a root only.
     for settings in _ubisoft_settings_files(drive_c):
@@ -499,8 +590,8 @@ def _walk_pairs(node):
 
 def _ubisoft_entries(drive_c):
     entries = []
-    for install_id, path, _location in _ubisoft_installs(drive_c):
-        entry = _game_entry(path, source="ubisoft-registry", game_id=install_id)
+    for install_id, path, display in _ubisoft_installs(drive_c):
+        entry = _game_entry(path, display or None, "ubisoft-registry", install_id)
         if entry:
             entries.append(entry)
     entries.extend(_entries_from_roots("ubisoft", drive_c, "ubisoft-prefix"))
@@ -624,8 +715,64 @@ def _battle_net_game(command, drive_c, name=None):
     return _pick_entry(_battle_net_entries(drive_c), game_id, name)
 
 
+def _amazon_sqlite_games(drive_c):
+    """[(product_asin, title, install_dir)] from Amazon's own install database.
+
+    Amazon can put its library on any drive and under more than one root, so
+    the folder scan below is a guess. ``GameInstallInfo.sqlite`` is what the
+    launcher itself reads: one row per game with ``ProductAsin`` (the id in
+    ``amazon-games://play/<id>``) and ``InstallDirectory``. Opened read-only
+    so a running launcher keeps working even if it holds the database.
+    """
+    import sqlite3
+
+    out = []
+    try:
+        users = list((drive_c / "users").iterdir())
+    except OSError:
+        users = []
+    for user in users:
+        database = user.joinpath(
+            "AppData", "Local", "Amazon Games", "Data", "Games", "Sql",
+            "GameInstallInfo.sqlite")
+        if not database.is_file():
+            continue
+        try:
+            connection = sqlite3.connect(
+                "file:" + quote(str(database)) + "?mode=ro", uri=True, timeout=1)
+            connection.row_factory = sqlite3.Row
+            try:
+                rows = connection.execute("SELECT * FROM DbSet").fetchall()
+            finally:
+                connection.close()
+        except sqlite3.Error:
+            continue
+        for row in rows:
+            values = {str(key).lower(): row[key] for key in row.keys()}
+            installed = values.get("installed")
+            if installed not in (None, "") and str(installed).strip().lower() \
+                    in ("0", "false", "no"):
+                continue
+            location = (values.get("installdirectory")
+                        or values.get("install_directory")
+                        or values.get("installpath"))
+            asin = values.get("productasin") or values.get("id")
+            title = values.get("producttitle") or values.get("title")
+            path = _windows_path(location, drive_c)
+            if path and path.is_dir():
+                out.append((str(asin) if asin else None,
+                            str(title) if title else None, path))
+    return out
+
+
 def _amazon_entries(drive_c):
-    return _entries_from_roots("amazon", drive_c, "amazon-prefix")
+    entries = []
+    for asin, title, path in _amazon_sqlite_games(drive_c):
+        entry = _game_entry(path, title, "amazon-sqlite", asin)
+        if entry:
+            entries.append(entry)
+    entries.extend(_entries_from_roots("amazon", drive_c, "amazon-prefix"))
+    return entries
 
 
 def _amazon_game(command, drive_c, name=None):
@@ -675,8 +822,19 @@ def _gog_entries(drive_c):
 
 
 def _gog_game(command, drive_c, name=None):
-    match = GOG_ID_URI.search(command)
+    match = GOG_ID_URI.search(command) or GOG_GAME_ID_OPT.search(command)
     game_id = unquote(match.group(1)) if match else None
+    # Galaxy shortcuts written by NonSteamLaunchers spell the executable's
+    # Windows path: ``/command=runGame /gameId=<id> /path="C:\\...\\game.exe"``.
+    # That is exact, so it beats matching a title against a folder name.
+    path_match = GOG_PATH_OPT.search(command)
+    if path_match:
+        executable = _windows_path(path_match.group(1), drive_c)
+        if (executable and executable.is_file()
+                and executable.name.lower() not in NON_GAME_EXES):
+            entry = _game_entry(executable.parent, name, "gog-launch", game_id)
+            if entry:
+                return entry
     pick = _pick_entry(_gog_entries(drive_c), game_id, name)
     return pick or _safe_root_entry("gog", drive_c, name, "gog-prefix")
 
@@ -699,16 +857,45 @@ def _heroic_roots(home):
     return seen
 
 
+def _read_json(path):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError):
+        return None
+
+
+def _nested_install_path(item):
+    """The install path Heroic keeps on a library/installed entry."""
+    if not isinstance(item, dict):
+        return None
+    install = (item.get("install_path") or item.get("installPath")
+               or item.get("installationpath") or item.get("path"))
+    if isinstance(install, str) and install:
+        return install
+    nested = item.get("install")
+    if isinstance(nested, dict):
+        for key in ("install_path", "installPath", "path"):
+            value = nested.get(key)
+            if isinstance(value, str) and value:
+                return value
+    return None
+
+
 def _heroic_apps(home):
-    """[(app_id, title, install_path)] from Heroic's GamesConfig and caches."""
+    """[(app_id, title, install_path)] from Heroic's own records.
+
+    GamesConfig is written once a game has been configured, so a freshly
+    installed game can have no file there. Heroic's per-store installed records
+    are the canonical list -- the same ones NonSteamLaunchers reads -- and they
+    are consulted after GamesConfig so the richest title still wins.
+    """
     out = []
     for root in _heroic_roots(home):
         configs = root / "GamesConfig"
         if configs.is_dir():
             for path in sorted(configs.glob("*.json")):
-                try:
-                    data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
-                except (OSError, ValueError):
+                data = _read_json(path)
+                if data is None:
                     continue
                 app_id = path.stem
                 title = None
@@ -729,21 +916,72 @@ def _heroic_apps(home):
         cache = root / "store_cache"
         if cache.is_dir():
             for path in sorted(cache.glob("*library*.json")):
-                try:
-                    data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
-                except (OSError, ValueError):
+                data = _read_json(path)
+                if data is None:
                     continue
-                for item in (data if isinstance(data, list) else data.get("games", [])
-                             if isinstance(data, dict) else []):
+                games = data if isinstance(data, list) else (
+                    data.get("games", []) if isinstance(data, dict) else [])
+                for item in games:
                     if not isinstance(item, dict):
                         continue
                     app_id = (item.get("app_name") or item.get("appName")
                               or item.get("appid") or item.get("id"))
-                    install = (item.get("install_path") or item.get("installPath")
-                               or item.get("path"))
+                    install = _nested_install_path(item)
                     title = item.get("title") or item.get("app_title") or item.get("name")
-                    if app_id and isinstance(install, str):
+                    if app_id and install:
                         out.append((str(app_id), title or str(app_id), install))
+
+        # Heroic's installed records, one shape per runner. Game titles are
+        # looked up from the matching library cache when the installed entry
+        # does not carry one (Nile and GOG in particular).
+        legendary = _read_json(root / "legendaryConfig" / "legendary" / "installed.json")
+        if isinstance(legendary, dict):
+            for app_id, info in legendary.items():
+                if not isinstance(info, dict) or info.get("is_dlc"):
+                    continue
+                install = _nested_install_path(info)
+                if install:
+                    out.append((str(app_id), info.get("title") or str(app_id), install))
+
+        gog = _read_json(root / "gog_store" / "installed.json")
+        gog_installed = gog.get("installed", []) if isinstance(gog, dict) else []
+        for info in gog_installed:
+            if not isinstance(info, dict) or info.get("is_dlc"):
+                continue
+            app_id = info.get("appName") or info.get("app_name")
+            install = _nested_install_path(info)
+            if app_id and install:
+                out.append((str(app_id), info.get("title") or str(app_id), install))
+
+        nile_library = _read_json(root / "nile_config" / "nile" / "library.json")
+        nile_titles = {}
+        if isinstance(nile_library, list):
+            for item in nile_library:
+                if isinstance(item, dict):
+                    nile_titles[str(item.get("id"))] = (
+                        (item.get("product") or {}).get("title")
+                        if isinstance(item.get("product"), dict) else None)
+        nile = _read_json(root / "nile_config" / "nile" / "installed.json")
+        for info in nile if isinstance(nile, list) else []:
+            if not isinstance(info, dict):
+                continue
+            app_id = info.get("id")
+            install = (_nested_install_path(info) or info.get("path"))
+            if app_id and isinstance(install, str) and install:
+                out.append((str(app_id), nile_titles.get(str(app_id)) or str(app_id),
+                            install))
+
+        sideload = _read_json(root / "sideload_apps" / "library.json")
+        sideload_games = sideload.get("games", []) if isinstance(sideload, dict) else []
+        for info in sideload_games:
+            if not isinstance(info, dict) or not info.get("app_name"):
+                continue
+            if info.get("is_installed") is False:
+                continue
+            install = _nested_install_path(info)
+            if install:
+                out.append((str(info["app_name"]),
+                            info.get("title") or str(info["app_name"]), install))
     return out
 
 
@@ -857,12 +1095,24 @@ def _xodus_game(data, game_id, name=None):
     folder can be learned from at all. Without it the install folder
     answers, as before.
     """
-    for game in data.get("games") or []:
+    games = data.get("games") or []
+    if isinstance(games, dict):
+        # A profile written as an id-keyed map rather than the current list.
+        games = [dict(game, id=game.get("id") or key)
+                 for key, game in games.items() if isinstance(game, dict)]
+    for game in games:
         if not isinstance(game, dict) or game.get("id") != game_id:
             continue
         folder = game.get("path")
         if folder and Path(folder).is_dir():
-            exe_dir = _xodus_exe_dir(folder, game.get("executable"))
+            executable = game.get("executable")
+            exe_dir = _xodus_exe_dir(folder, executable)
+            if executable and exe_dir is None:
+                # The state names an executable that is not on disk: the
+                # install is incomplete or the manifest is stale. Refuse
+                # rather than writing OptiScaler into the game root, where
+                # the real renderer may not load it.
+                return None
             return {"name": game.get("title") or name or "Xodus Nexus game",
                     "path": str(exe_dir or folder), "source": "xodus"}
     return None
@@ -883,19 +1133,24 @@ def _xodus_shortcut(command, name=None, home=None):
         if match.group(2) == "game":
             ids = XODUS_GAME_ID.findall(command.replace(match.group(1), " "))
             return _xodus_game(data, ids[-1], name) if ids else None
-        # The launcher's own shortcut: the folder Nexus installs games into,
-        # so the UI has something better than /bin to point at.
-        root = (data.get("settings") or {}).get("installRoot")
-        if root and Path(root).is_dir():
-            return {"name": name or "Xodus Nexus", "path": str(root),
-                    "source": "xodus-launcher"}
+        # The launcher's own shortcut is not a game. Returning the shared
+        # install root would let the UI pick an arbitrary game under it and
+        # write OptiScaler into the wrong folder, so refuse it. The caller
+        # asks the user to pick the game instead.
         return None
     # A shortcut that calls the AppImage with --launch-game itself — the way a
-    # tool other than Nexus wires it up. Without the script's path the default
-    # profile is the only place the state can be.
+    # tool other than Nexus wires it up. The profile may be named on the same
+    # line: Nexus accepts ``--nexus-profile <dir>``, and a custom profile keeps
+    # its own launcher-state.json, so the default profile is only the fallback.
     direct = XODUS_DIRECT.search(command)
     if direct:
-        data = _xodus_state(Path(home or Path.home()) / XODUS_DEFAULT_SCRIPT)
+        base = Path(home or Path.home()) / XODUS_DEFAULT_SCRIPT
+        profile = XODUS_PROFILE.search(command)
+        if profile:
+            candidate = Path(profile.group(1)).expanduser()
+            if candidate.is_dir():
+                base = candidate / "shortcuts" / "launch-game"
+        data = _xodus_state(base)
         if data is not None:
             return _xodus_game(data, direct.group(1), name)
     return None
@@ -977,9 +1232,14 @@ def resolve_shortcut(exe, start_dir=None, options="", name=None, home=None):
 
 
 # Xodus launches encrypted games out of a temporary "chain view" it materializes
-# next to the install. The prefixes are the ones its runtime accepts in a launch
-# path; both spellings occur in the wild.
-CHAIN_VIEW_PREFIXES = (".xodus-chain-", ".xodus-offline-", "xodus-chain-")
+# next to the install. The backend's own list is ``.xodus-chain-``,
+# ``.xodus-offline-`` and ``.xodus-mounts-``; a view that falls back to the
+# system temporary directory drops the leading dot. Only the first two are game
+# launch views (the mounts workspace is DLC plumbing), and offline views get the
+# same undotted spelling in the fallback directory.
+CHAIN_VIEW_PREFIXES = (
+    ".xodus-chain-", ".xodus-offline-", "xodus-chain-", "xodus-offline-",
+)
 
 # The files an OptiScaler install can put in a game folder, under any of the
 # proxy names the wiki allows. A view carrying none of these cannot load
