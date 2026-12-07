@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.0.35] - 2026-12-07
+
+### Added
+
+- **The UI now speaks Simplified Chinese as well as English and Polish,
+  following the Steam client language.** `zh`, `zh-CN`, `zh-SG`, `zh-Hans`
+  and Steam's `schinese` select the new dictionary - 671 strings covering
+  every panel, prompt and status line. Traditional Chinese locales stay
+  English, Polish keeps its existing priority when the two language signals
+  disagree, and a missing key still falls back to the English source.
+  Contributed by @flyhunterl (#1).
+
 ## [0.0.34] - 2026-12-06
 
 ### Fixed

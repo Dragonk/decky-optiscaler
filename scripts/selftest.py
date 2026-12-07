@@ -3953,6 +3953,10 @@ def check_ui_language():
     check("and nothing in the dictionary goes unused", not stray, stray[:3])
     test_leak = False
     for path in (ROOT / "src").rglob("*.test.*"):
+        # The translation runtime's own test exercises t() on purpose; the
+        # dictionary is exactly what it checks.
+        if path.name == "i18n.test.ts":
+            continue
         if re.search(r'(?<![A-Za-z_.])t\(\s*"', path.read_text(encoding="utf-8")):
             test_leak = True
     check("tests stay out of the dictionary", not test_leak)

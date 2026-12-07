@@ -5,7 +5,7 @@
   "api_version": 1,
   "publish": {
     "tags": ["optiscaler", "framegen", "upscaling", "fsr", "dlss", "xess"],
-    "description": "Install, configure and monitor OptiScaler per game from the Steam Deck UI, with PL/EN UI and launcher-aware game discovery. Universal, not device-specific.",
+    "description": "Install, configure and monitor OptiScaler per game from the Steam Deck UI, with PL/EN/ZH UI and launcher-aware game discovery. Universal, not device-specific.",
     "image": "https://opengraph.githubassets.com/1/optiscaler/OptiScaler"
   }
 }
