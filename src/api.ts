@@ -46,7 +46,9 @@ export const removeCustomLibrary = callable<[path: string], ActionResult>(
 );
 
 export const listGames = callable<[libraryPath: string, source: string], Game[]>("list_games");
-export const getGame = callable<[gamePath: string, name?: string], GameDetail>("get_game");
+export const getGame = callable<[gamePath: string, name?: string, launcher?: string], GameDetail>(
+  "get_game"
+);
 /* `shortcut` carries what the Steam client said about a non-Steam entry, which
    is the only place a shortcut's install folder can come from. Call it through
    `resolveGame` in shortcuts.ts rather than directly. */
@@ -119,18 +121,18 @@ export const refreshWiki = callable<
 export const getWikiStatus = callable<[force?: boolean], WikiStatus>("wiki_status");
 
 export const getAutoPlan = callable<
-  [name: string, extraNames?: string[], force?: boolean, gamePath?: string],
+  [name: string, extraNames?: string[], force?: boolean, gamePath?: string, launcher?: string],
   AutoPlanResult
 >("get_auto_plan");
 export const setAutoMode = callable<[gamePath: string, enabled: boolean], ActionResult>(
   "set_auto_mode"
 );
 export const autoInstall = callable<
-  [targetDir: string, gamePath?: string, name?: string, extraNames?: string[]],
+  [targetDir: string, gamePath?: string, name?: string, extraNames?: string[], launcher?: string],
   ActionResult & Partial<AutoPlanResult>
 >("auto_install");
 export const applyAutoSettings = callable<
-  [targetDir: string, gamePath?: string, name?: string, extraNames?: string[]],
+  [targetDir: string, gamePath?: string, name?: string, extraNames?: string[], launcher?: string],
   ActionResult & Partial<AutoPlanResult>
 >("apply_auto_settings");
 

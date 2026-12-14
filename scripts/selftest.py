@@ -129,6 +129,34 @@ async def run():
               wukong["target"].replace("\\", "/").endswith("b1/Binaries/Win64"),
               wukong["target"])
 
+        print("\nNexus Launcher games")
+        # Nexus discards Steam's DLL overrides and loads only its own dxgi, so
+        # a game it owns has to be managed as dxgi.dll -- and its recorded
+        # executable, not a scan of an encrypted package, is the target.
+        nexus_profile = home / ".config" / "xodus-nexus"
+        nexus_profile.mkdir(parents=True)
+        nexus_root = root / "games" / "Nexus"
+        nexus_exe = nexus_root / "Aphelion" / "Binaries" / "Win64"
+        nexus_exe.mkdir(parents=True)
+        (nexus_exe / "Aphelion-Win64-Shipping.exe").write_bytes(b"MZ")
+        (nexus_profile / "launcher-state.json").write_text(json.dumps({
+            "games": [{
+                "id": "0123456789abcdef", "title": "Aphelion",
+                "path": str(nexus_root / "Aphelion"),
+                "executable": "Binaries" + chr(92) + "Win64" + chr(92)
+                              + "Aphelion-Win64-Shipping.exe",
+            }],
+        }))
+        aphelion = await service.get_game(str(nexus_root / "Aphelion"), "Aphelion")
+        check("a Nexus game is recognised from the launcher's state file",
+              aphelion["nexus"] and aphelion["nexus"]["required_proxy"] == "dxgi.dll",
+              aphelion["nexus"])
+        check("and its executable folder is the install target",
+              aphelion["target"].replace("\\", "/").endswith("Binaries/Win64"),
+              aphelion["target"])
+        check("a game outside Nexus is not Nexus's",
+              detail["nexus"] is None, detail["nexus"])
+
         print("\nWiki name matching")
         from optiscaler.wiki import WikiClient  # noqa: E402
         # Against the bundled seed rather than whatever the wiki serves today.
@@ -1735,6 +1763,22 @@ def check_launcher_shortcuts():
         check("an unknown id in an imported command line yields nothing rather than the shortcuts folder",
               steam_mod.find_by_appid(home, appid) is None)
 
+        # The state file also identifies a Nexus game opened from a library
+        # instead of a shortcut, and that is what makes the panel require
+        # dxgi.dll: Nexus discards Steam's overrides and loads only its own.
+        record = launchers.nexus_game(str(nexus_exe), home)
+        check("a folder under a Nexus game is recognised from the launcher's state file",
+              record and record["root"] == str(nexus_game)
+              and record["exe_dir"] == str(nexus_exe), record)
+        check("and the profile that records it is named",
+              record and record["profile"] == str(nexus), record)
+        check("a Nexus import with no executable recorded keeps the install folder",
+              (launchers.nexus_game(str(nexus_plain), home) or {}).get("exe_dir") is None)
+        check("a folder no Nexus game owns is not Nexus's",
+              launchers.nexus_game(str(home / "Elsewhere"), home) is None)
+        check("Nexus loads OptiScaler only as dxgi.dll",
+              launchers.NEXUS_REQUIRED_PROXY == "dxgi.dll")
+
         # A game installed on another drive is named by the prefix's own
         # dosdevices mapping -- Z: is the Unix root -- not by drive_c. Without
         # this, the registry entry pointed at a path that does not exist and
@@ -3221,6 +3265,29 @@ def check_auto_plan():
     plan = plan_for(notes="Don't use -dx12, the DX11 renderer is the working one.")
     check("a flag the entry warns against is not applied",
           plan["launch_flags"] == [], plan["launch_flags"])
+
+    # -- what the launcher in front of the game can load -------------------
+    # Nexus Launcher discards Steam's override and loads only dxgi, so an
+    # entry naming another proxy has to be replaced rather than followed.
+    plan = autoplan.build(
+        {"matched": True, "game": "Nexus Game", "filename": "winmm.dll",
+         "filename_source": "wiki entry", "optipatcher": False,
+         "compatibility": "✅", "notes": None, "detail": {}},
+        required_proxy="dxgi.dll")
+    check("a Nexus game installs as dxgi.dll whatever the wiki says",
+          plan["filename"] == "dxgi.dll", plan["filename"])
+    check("and says the launcher is why",
+          "launcher" in plan["filename_source"], plan["filename_source"])
+    check("the launch options follow the replaced filename",
+          plan["launch_options"] == 'WINEDLLOVERRIDES="dxgi=n,b" %command%',
+          plan["launch_options"])
+    plan = autoplan.build(
+        {"matched": True, "game": "Nexus Game", "filename": "dxgi.dll",
+         "filename_source": "wiki entry", "optipatcher": False,
+         "compatibility": "✅", "notes": None, "detail": {}},
+        required_proxy="dxgi.dll")
+    check("an entry already naming dxgi keeps its own source",
+          plan["filename_source"] == "wiki entry", plan["filename_source"])
     plan = plan_for(filename="OptiScaler.asi")
     check("an .asi build needs no dll override",
           plan["launch_options"] == "%command%", plan["launch_options"])

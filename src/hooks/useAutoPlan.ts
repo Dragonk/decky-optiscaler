@@ -39,7 +39,8 @@ const ANSWER_TIMEOUT_MS = 8000;
 export function useAutoPlan(
   gamePath: string | null,
   gameName: string | null,
-  enabled = true
+  enabled = true,
+  launcher?: string | null
 ) {
   const [plan, setPlan] = useState<AutoPlan | null>(null);
   const [recommendation, setRecommendation] = useState<Recommendation | null>(null);
@@ -89,7 +90,9 @@ export function useAutoPlan(
         // wiki, so it is searched alongside the Steam title — the same pair the
         // Setup tab has always used.
         const folder = gamePath.split("/").filter(Boolean).pop() ?? gameName ?? "";
-        const result = await getAutoPlan(gameName ?? folder, [folder], force, gamePath);
+        const result = await getAutoPlan(
+          gameName ?? folder, [folder], force, gamePath, launcher ?? undefined
+        );
         setPlan(result.plan);
         setRecommendation(result.recommendation);
         setAuto(Boolean(result.plan.enabled));
@@ -114,7 +117,7 @@ export function useAutoPlan(
         setLoading(false);
       }
     },
-    [gamePath, gameName, enabled]
+    [gamePath, gameName, enabled, launcher]
   );
 
   useEffect(() => {

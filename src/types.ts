@@ -141,6 +141,22 @@ export interface IniInfo {
   keys: number;
 }
 
+/**
+ * Nexus Launcher's own record of a game, when the folder belongs to one.
+ *
+ * Nexus discards the DLL overrides Steam passes its shortcuts and loads only
+ * its own `dxgi.dll`, so `required_proxy` is the one filename that can ever
+ * load there. `profile` is null when the game was reached from a shortcut
+ * naming a custom `--nexus-profile` the state file could not be read from.
+ */
+export interface NexusInfo {
+  root: string;
+  profile: string | null;
+  title: string | null;
+  exe_dir: string | null;
+  required_proxy: string;
+}
+
 export interface GameDetail {
   path: string;
   name: string;
@@ -152,6 +168,7 @@ export interface GameDetail {
   target_is_saved: boolean;
   candidates: ExeCandidate[];
   install: InstallInfo;
+  nexus: NexusInfo | null;
   launch_option: string;
   reframework: ReframeworkStatus;
   writable: boolean;

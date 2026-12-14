@@ -125,7 +125,9 @@ function NowPlayingTab({
   const { status: live, refresh: refreshLive } = useLiveStatus(targetDir, Boolean(runningGame));
   // Read-only over a running game: the mode is chosen on the full page, where
   // the plan it comes from can actually be read.
-  const { plan, auto } = useAutoPlan(detail?.path ?? null, detail?.name ?? null, installed);
+  const { plan, auto } = useAutoPlan(
+    detail?.path ?? null, detail?.name ?? null, installed, detail?.nexus ? "xodus" : null
+  );
 
   if (!runningGame) {
     return (
@@ -163,6 +165,16 @@ function NowPlayingTab({
           </div>
         </PanelSectionRow>
       </PanelSection>
+
+      {installed && detail?.nexus && detail.install.filename !== detail.nexus.required_proxy ? (
+        <PanelSection>
+          <PanelSectionRow>
+            <Notice tone="warn" title={t("Nexus will not load {0}", [detail.install.filename ?? ""])}>
+              {t("Nexus loads only {0}. Close the game, reinstall OptiScaler as {0}, then start it again.", [detail.nexus.required_proxy])}
+            </Notice>
+          </PanelSectionRow>
+        </PanelSection>
+      ) : null}
 
       {resolving ? <Centered>{t("Looking up this game…")}</Centered> : null}
 

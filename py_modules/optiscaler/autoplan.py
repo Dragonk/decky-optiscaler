@@ -400,8 +400,14 @@ def launch_options(filename, flags, overrides=()):
 
 # -- the plan ----------------------------------------------------------------
 
-def build(recommendation):
-    """A complete set-up plan, or one that reports itself unavailable."""
+def build(recommendation, required_proxy=None):
+    """A complete set-up plan, or one that reports itself unavailable.
+
+    ``required_proxy`` is the filename the launcher in front of the game can
+    load, when it is picky: Nexus Launcher discards Steam's DLL overrides and
+    loads only ``dxgi.dll``, so the wiki's choice is replaced rather than
+    installed under a name that can never load.
+    """
     plan = {
         "available": False,
         "game": None,
@@ -426,6 +432,13 @@ def build(recommendation):
     settings, unresolved = _mine_settings(sources)
     flags = _mine_launch_flags(sources)
     filename = recommendation.get("filename") or DEFAULT_PROXY
+    filename_source = recommendation.get("filename_source") or "default"
+    if required_proxy and filename != required_proxy:
+        # Nexus ignores the override, so the wiki's proxy would never load.
+        # Install the one the launcher actually loads, and say who required it
+        # instead of presenting it as the wiki's own recommendation.
+        filename = required_proxy
+        filename_source = f"required by the launcher (only {required_proxy} loads)"
     # A few RE Engine games are on the list as working and are — but only with
     # REFramework already in the folder. Without it OptiScaler loads, reports
     # nothing wrong and changes nothing on screen, so this belongs in the plan
@@ -441,7 +454,7 @@ def build(recommendation):
         source="wiki entry" if recommendation.get("detail") else "compatibility list",
         wiki_url=recommendation.get("wiki_url"),
         filename=filename,
-        filename_source=recommendation.get("filename_source") or "default",
+        filename_source=filename_source,
         optipatcher=bool(recommendation.get("optipatcher")),
         launch_flags=flags,
         launch_options=launch_options(filename, flags, overrides),

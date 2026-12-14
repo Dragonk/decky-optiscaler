@@ -72,8 +72,8 @@ class Plugin:
     async def list_games(self, library_path: str, source: str = "steam") -> list:
         return await self.service.list_games(library_path, source)
 
-    async def get_game(self, game_path: str, name: str = None) -> dict:
-        return await self.service.get_game(game_path, name)
+    async def get_game(self, game_path: str, name: str = None, launcher: str = None) -> dict:
+        return await self.service.get_game(game_path, name, launcher)
 
     async def find_running_game(self, appid: str, shortcut: dict = None) -> dict:
         return await self.service.find_running_game(appid, shortcut)
@@ -128,19 +128,24 @@ class Plugin:
 
     # -- automatic set-up ------------------------------------------------
     async def get_auto_plan(self, name: str, extra_names: list = None,
-                            force: bool = False, game_path: str = None) -> dict:
-        return await self.service.get_auto_plan(name, extra_names, force, game_path)
+                            force: bool = False, game_path: str = None,
+                            launcher: str = None) -> dict:
+        return await self.service.get_auto_plan(name, extra_names, force, game_path, launcher)
 
     async def set_auto_mode(self, game_path: str, enabled: bool) -> dict:
         return await self.service.set_auto_mode(game_path, enabled)
 
     async def auto_install(self, target_dir: str, game_path: str = None,
-                           name: str = None, extra_names: list = None) -> dict:
-        return await self.service.auto_install(target_dir, game_path, name, extra_names)
+                           name: str = None, extra_names: list = None,
+                           launcher: str = None) -> dict:
+        return await self.service.auto_install(target_dir, game_path, name, extra_names,
+                                               launcher)
 
     async def apply_auto_settings(self, target_dir: str, game_path: str = None,
-                                  name: str = None, extra_names: list = None) -> dict:
-        return await self.service.apply_auto_settings(target_dir, game_path, name, extra_names)
+                                  name: str = None, extra_names: list = None,
+                                  launcher: str = None) -> dict:
+        return await self.service.apply_auto_settings(target_dir, game_path, name,
+                                                      extra_names, launcher)
 
     # -- install ---------------------------------------------------------
     async def install(self, target_dir: str, filename: str = "dxgi.dll",

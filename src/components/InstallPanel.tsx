@@ -112,11 +112,17 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
   const [launchNow, setLaunchNow] = useState<string | null>(null);
   const [launchRead, setLaunchRead] = useState(false);
   const proxies = status?.proxy_filenames ?? ["dxgi.dll"];
+  // Nexus discards Steam's DLL overrides and loads only its own dxgi, so the
+  // wiki's proxy choice is irrelevant there: dxgi.dll is the only name that
+  // can ever load.
+  const nexus = detail.nexus;
+  const nexusProxy = nexus?.required_proxy ?? null;
   const {
     recommendation,
     loading: loadingWiki,
     reload: lookup,
-  } = useAutoPlan(detail.path, detail.name);
+  } = useAutoPlan(detail.path, detail.name, true, nexus ? "xodus" : null);
+  const recommendedName = nexusProxy ?? (recommendation?.matched ? recommendation.filename : null);
 
   useEffect(() => {
     setTarget(detail.target);
@@ -124,8 +130,18 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
   }, [detail.target, detail.install.filename]);
 
   useEffect(() => {
-    if (recommendation && !detail.install.installed) setFilename(recommendation.filename);
-  }, [recommendation, detail.install.installed]);
+    // Nexus's requirement outranks the wiki, including when the wiki's answer
+    // arrives after this panel has already opened.
+    if (recommendation && !detail.install.installed && !nexusProxy) {
+      setFilename(recommendation.filename);
+    }
+  }, [recommendation, detail.install.installed, nexusProxy]);
+
+  // Last, so it wins over the wiki's recommendation: for a Nexus game any
+  // other name is an install that silently never loads.
+  useEffect(() => {
+    if (nexusProxy) setFilename(nexusProxy);
+  }, [nexusProxy]);
 
   useEffect(() => {
     void (async () => {
@@ -167,7 +183,7 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
    * Answered already? Honour that answer and say nothing.
    */
   const offerLaunchOptions = async () => {
-    if (!appid || needsNoOverride) return;
+    if (!appid || needsNoOverride || nexus) return;
     const remembered = await recall(PREF_INSTALL_LAUNCH);
     if (remembered === "never") return;
     if (remembered === "always") {
@@ -251,6 +267,14 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
                   {stripMarkdown(recommendation.detail["Known Issues"])}
                 </Notice>
               ) : null}
+              {nexus && recommendation.filename !== nexusProxy ? (
+                <Notice tone="warn" title={t("The wiki's file does not apply here")}>
+                  {t("Nexus loads only {0}, so its {1} is replaced.", [
+                    nexusProxy,
+                    recommendation.filename,
+                  ])}
+                </Notice>
+              ) : null}
             </div>
           ) : recommendation && !recommendation.list_available ? (
             <Notice tone="error" title={t("Could not load the compatibility list")}>
@@ -292,6 +316,18 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
       </PanelSection>
 
       <PanelSection title={detail.install.installed ? t("Installation") : t("Install OptiScaler")}>
+        {nexus ? (
+          <PanelSectionRow>
+            <Notice
+              tone={filename === nexusProxy ? "info" : "warn"}
+              title={t("Nexus Launcher")}
+            >
+              {filename === nexusProxy
+                ? t("Nexus loads only {0} and discards Steam's DLL overrides. Install with the game closed: a launch view only links what existed at launch.", [nexusProxy])
+                : t("Nexus loads only {0}, so {1} is never loaded. Pick {0} below.", [nexusProxy, filename])}
+            </Notice>
+          </PanelSectionRow>
+        ) : null}
         {detail.install.installed ? (
           <PanelSectionRow>
             <div style={{ padding: "2px 0" }}>
@@ -347,9 +383,7 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
             rgOptions={proxies.map((name) => ({
               data: name,
               label:
-                recommendation?.matched && name === recommendation.filename
-                  ? t("{0} — recommended", [name])
-                  : name,
+                recommendedName === name ? t("{0} — recommended", [name]) : name,
             }))}
             selectedOption={filename}
             onChange={(selected) => setFilename(String(selected.data))}
@@ -446,6 +480,14 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
       ) : null}
 
       <PanelSection title={t("Steam Launch Options")}>
+        {nexus ? (
+          <PanelSectionRow>
+            <Notice tone="info" title={t("Nexus sets the DLL override itself")}>
+              {t("Nexus ignores the launch options Steam passes its shortcuts and loads {0} from the game folder, so there is nothing to add here.", [nexusProxy])}
+            </Notice>
+          </PanelSectionRow>
+        ) : (
+          <>
         <PanelSectionRow>
           <Notice tone={needsNoOverride ? "info" : "warn"}>
             {needsNoOverride ? (
@@ -513,6 +555,8 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
             </Focusable>
           </PanelSectionRow>
         ) : null}
+          </>
+        )}
       </PanelSection>
     </>
   );

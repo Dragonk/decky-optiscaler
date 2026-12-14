@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.0.36] - 2026-12-14
+
+### Fixed
+
+- **Nexus Launcher games are set up as `dxgi.dll`, whatever the wiki says.**
+  Nexus discards the `WINEDLLOVERRIDES` that Steam passes its shortcuts and
+  forces its own `dxgi` override, so a proxy installed under another name
+  (for example `winmm.dll`) is never loaded: OptiScaler does not run, no
+  watermark appears, and live control reads "not connected". The plugin now
+  recognises a Nexus game from the launcher's own `launcher-state.json` (and
+  from the shortcut that started it), builds its automatic plan around
+  `dxgi.dll`, preselects it in the install panel, and says plainly when an
+  existing install uses a name Nexus will not load. Nexus games also skip the
+  Steam launch-options step, which cannot affect them.
+
 ## [0.0.35] - 2026-12-07
 
 ### Added

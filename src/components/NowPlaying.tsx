@@ -54,7 +54,9 @@ export function NowPlaying({
   const { status: live, refresh } = useLiveStatus(targetDir, Boolean(runningGame));
   // Read-only here: whether a game is in automatic mode is decided where it is
   // set up, not mid-session over a running game.
-  const { plan, auto } = useAutoPlan(detail?.path ?? null, detail?.name ?? null, installed);
+  const { plan, auto } = useAutoPlan(
+    detail?.path ?? null, detail?.name ?? null, installed, detail?.nexus ? "xodus" : null
+  );
 
   if (!runningGame) {
     return (
@@ -125,6 +127,16 @@ export function NowPlaying({
       </PanelSection>
 
       <LiveStats live={live} />
+
+      {detail?.nexus && detail.install.filename !== detail.nexus.required_proxy ? (
+        <PanelSection>
+          <PanelSectionRow>
+            <Notice tone="warn" title={t("Nexus will not load {0}", [detail.install.filename ?? ""])}>
+              {t("Nexus loads only {0}. Close the game, reinstall OptiScaler as {0}, then start it again.", [detail.nexus.required_proxy])}
+            </Notice>
+          </PanelSectionRow>
+        </PanelSection>
+      ) : null}
 
       {config.loading ? (
         <Centered>{t("Reading config…")}</Centered>

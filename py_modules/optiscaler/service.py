@@ -409,12 +409,29 @@ class OptiScalerService:
 
         return await self._run(work)
 
-    async def get_game(self, game_path, name=None):
+    def _nexus_info(self, game_path, launcher=None):
+        """What Nexus Launcher knows about this game folder, or None.
+
+        Read from the launcher's own state file when it can be found. A game
+        resolved from a Nexus shortcut is Nexus's even when its profile cannot
+        be read -- a custom ``--nexus-profile`` lives wherever the launch line
+        says -- so the hint keeps the dxgi requirement in place there too.
+        """
+        found = launchers.nexus_game(game_path, self.home)
+        if found is None and str(launcher or "").lower() == "xodus":
+            found = {"profile": None, "root": str(game_path), "title": None,
+                     "exe_dir": None}
+        if found is None:
+            return None
+        return {**found, "required_proxy": launchers.NEXUS_REQUIRED_PROXY}
+
+    async def get_game(self, game_path, name=None, launcher=None):
         """Everything the game detail page needs."""
         def work():
             path = Path(game_path)
             candidates = steam.find_exe_dirs(path)
             saved_target = self.settings.get_target(str(path))
+            nexus = self._nexus_info(str(path), launcher)
 
             detection = None
             for candidate in candidates:
@@ -430,6 +447,11 @@ class OptiScalerService:
                 target = detection["path"]
             elif saved_target:
                 target = saved_target
+            elif nexus and nexus.get("exe_dir"):
+                # An encrypted Nexus package keeps its executable as a blob no
+                # scan can find, but the launcher's own record names the folder
+                # it runs from -- the folder the launch view fills in.
+                target = nexus["exe_dir"]
             elif candidates:
                 target = candidates[0]["path"]
             else:
@@ -458,6 +480,7 @@ class OptiScalerService:
                 "target_is_saved": bool(saved_target),
                 "candidates": candidates,
                 "install": info,
+                "nexus": nexus,
                 "launch_option": installer.launch_option(info["filename"] or DEFAULT_PROXY),
                 "reframework": reframework.status(target),
                 "writable": os.access(target, os.W_OK) if Path(target).is_dir() else False,
@@ -487,7 +510,7 @@ class OptiScalerService:
         game = await self._run(work)
         if not game.get("found"):
             return game
-        detail = await self.get_game(game["path"], game["name"])
+        detail = await self.get_game(game["path"], game["name"], game.get("source"))
         return {**game, "detail": detail}
 
     async def verify_install(self, target_dir):
@@ -657,15 +680,22 @@ class OptiScalerService:
         return status
 
     # -- automatic set-up ------------------------------------------------
-    async def get_auto_plan(self, name, extra_names=None, force=False, game_path=None):
+    async def get_auto_plan(self, name, extra_names=None, force=False, game_path=None,
+                            launcher=None):
         """The wiki recommendation plus the plan built from it.
 
         Both together, because the plan is only meaningful next to the entry it
         was read out of: the UI shows what will be changed and cites the wiki
         row or field each item came from, so "automatic" is never a black box.
+
+        A Nexus game's plan always installs as ``dxgi.dll``: the launcher
+        discards the Steam override, so any other proxy is never loaded.
         """
         recommendation = await self.get_recommendation(name, extra_names, force, game_path)
-        plan = await self._run(autoplan.build, recommendation)
+        required = None
+        if game_path and self._nexus_info(game_path, launcher):
+            required = launchers.NEXUS_REQUIRED_PROXY
+        plan = await self._run(autoplan.build, recommendation, required)
         if game_path:
             plan["enabled"] = bool(self.settings.get_pref(_auto_key(game_path), False))
         return {"recommendation": recommendation, "plan": plan}
@@ -675,7 +705,8 @@ class OptiScalerService:
         await self._run(self.settings.set_pref, _auto_key(game_path), bool(enabled) or None)
         return {"ok": True, "enabled": bool(enabled)}
 
-    async def auto_install(self, target_dir, game_path=None, name=None, extra_names=None):
+    async def auto_install(self, target_dir, game_path=None, name=None, extra_names=None,
+                           launcher=None):
         """Install and configure a game the way its wiki entry describes.
 
         One call rather than a filename, an OptiPatcher toggle and a run of
@@ -685,7 +716,7 @@ class OptiScalerService:
         frontend can talk to Steam.
         """
         planned = await self.get_auto_plan(name or Path(target_dir).name, extra_names,
-                                           False, game_path)
+                                           False, game_path, launcher)
         plan = planned["plan"]
         if not plan["available"]:
             return {"ok": False, "error": "no compatibility entry matched this game",
@@ -715,14 +746,14 @@ class OptiScalerService:
         }
 
     async def apply_auto_settings(self, target_dir, game_path=None, name=None,
-                                  extra_names=None):
+                                  extra_names=None, launcher=None):
         """Re-apply the wiki's settings to a game that is already installed.
 
         Used when automatic mode is switched on for a game set up by hand, and
         after a wiki refresh, so the ini says what the entry currently says.
         """
         planned = await self.get_auto_plan(name or Path(target_dir).name, extra_names,
-                                           False, game_path)
+                                           False, game_path, launcher)
         plan = planned["plan"]
         if not plan["available"]:
             return {"ok": False, "error": "no compatibility entry matched this game",

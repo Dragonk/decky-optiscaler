@@ -347,6 +347,9 @@ export function SetupChecklist({
   onResetConfig,
 }: Readonly<Props>) {
   const installed = Boolean(detail.install.installed);
+  // Nexus Launcher loads only dxgi.dll (it discards Steam's overrides), so a
+  // Nexus game has no launch-options step at all: the launcher owns that.
+  const nexus = detail.nexus;
   const planned = plan?.available ? plan : null;
   const filename = detail.install.filename ?? planned?.filename ?? "dxgi.dll";
   // An .asi build is loaded by an ASI loader, so Proton has nothing to shadow
@@ -479,7 +482,10 @@ export function SetupChecklist({
     try {
       const folder = detail.path.split("/").filter(Boolean).pop() ?? detail.name;
       if (withSettings) {
-        const result = await autoInstall(detail.target, detail.path, detail.name, [folder]);
+        const result = await autoInstall(
+          detail.target, detail.path, detail.name, [folder],
+          detail.nexus ? "xodus" : undefined
+        );
         if (!result.ok) {
           toaster.toast({ title: t("Setup failed"), body: String(result.error) });
           return;
@@ -509,7 +515,7 @@ export function SetupChecklist({
         // Nothing is following the wiki, so every option stays the user's.
         await setAutoMode(detail.path, false);
       }
-      if (withLaunch && appid && needsOverride) {
+      if (withLaunch && appid && needsOverride && !nexus) {
         await recordPreviousLaunchOptions(appid, detail.target);
         await applyLaunchOptions(planned.launch_options);
       }
@@ -601,7 +607,10 @@ export function SetupChecklist({
     setBusy(true);
     try {
       const folder = detail.path.split("/").filter(Boolean).pop() ?? detail.name;
-      const result = await autoInstall(detail.target, detail.path, detail.name, [folder]);
+      const result = await autoInstall(
+        detail.target, detail.path, detail.name, [folder],
+        detail.nexus ? "xodus" : undefined
+      );
       if (result.ok) {
         toaster.toast({ title: t("Set up again from the wiki"), body: planned.game ?? detail.name });
         await onChanged();
@@ -773,7 +782,7 @@ export function SetupChecklist({
     // cannot work" is not one.
     const refStep = ref && ref.automatic ? 1 : 0;
     const steps = refStep + 1 +
-      (planned && needsOverride && appid && withLaunch ? 1 : 0) +
+      (planned && needsOverride && appid && withLaunch && !nexus ? 1 : 0) +
       (planned && withSettings ? 1 : 0);
     /** Step numbers, so inserting one above does not renumber by hand. */
     let step = 0;
@@ -822,6 +831,13 @@ export function SetupChecklist({
               />
             )}
           </PanelSectionRow>
+          {nexus ? (
+            <PanelSectionRow>
+              <Notice tone="info" title={t("Nexus Launcher game")}>
+                {t("Nexus loads only {0} and discards Steam's DLL overrides, so that is what gets installed. Install while the game is closed: a launch view only links what existed at launch.", [nexus.required_proxy])}
+              </Notice>
+            </PanelSectionRow>
+          ) : null}
           {!planned && !loadingWiki ? (
             <PanelSectionRow>
               <Focusable style={{ display: "flex" }}>
@@ -880,7 +896,7 @@ export function SetupChecklist({
               </Field>
             </PanelSectionRow>
 
-            {needsOverride && appid ? (
+            {needsOverride && appid && !nexus ? (
               <PanelSectionRow>
                 <ToggleField
                   label={<StepLabel n={next()}>{t("Set the Steam launch options")}</StepLabel>}
@@ -894,6 +910,20 @@ export function SetupChecklist({
                   bottomSeparator="standard"
                   onChange={setWithLaunch}
                 />
+              </PanelSectionRow>
+            ) : null}
+
+            {needsOverride && nexus ? (
+              <PanelSectionRow>
+                <Field
+                  label={t("Launch options")}
+                  description={t("Nexus sets the DLL override itself and ignores what Steam passes, so there is nothing to configure here.")}
+                  bottomSeparator="standard"
+                  childrenLayout="inline"
+                  childrenContainerWidth="min"
+                >
+                  <Pill color="#2f6b3f">{t("handled by Nexus")}</Pill>
+                </Field>
               </PanelSectionRow>
             ) : null}
 
@@ -1009,7 +1039,24 @@ export function SetupChecklist({
           </Field>
         </PanelSectionRow>
 
-        {needsOverride && appid ? (
+        {nexus ? (
+          <PanelSectionRow>
+            <Notice
+              tone={detail.install.filename === nexus.required_proxy ? "info" : "warn"}
+              title={
+                detail.install.filename === nexus.required_proxy
+                  ? t("Nexus Launcher game")
+                  : t("Nexus will not load this")
+              }
+            >
+              {detail.install.filename === nexus.required_proxy
+                ? t("Nexus loads only {0} and sets the DLL override itself; Steam's launch options for this shortcut are ignored.", [nexus.required_proxy])
+                : t("Installed as {0}, but Nexus loads only {1}. Close the game and reinstall it as {1} from Manual setup.", [detail.install.filename, nexus.required_proxy])}
+            </Notice>
+          </PanelSectionRow>
+        ) : null}
+
+        {needsOverride && appid && !nexus ? (
           launchReadable ? (
             <PanelSectionRow>
               <ToggleField

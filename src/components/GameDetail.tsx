@@ -170,7 +170,7 @@ export function GameDetail({
     auto,
     setAuto,
     reload: reloadPlan,
-  } = useAutoPlan(gamePath, gameName);
+  } = useAutoPlan(gamePath, gameName, true, detail?.nexus ? "xodus" : null);
 
   /**
    * Switching automatic on re-applies the wiki's settings; switching it off
@@ -186,7 +186,9 @@ export function GameDetail({
     await setAuto(enabled);
     if (!enabled || !targetDir) return;
     const folder = gamePath.split("/").filter(Boolean).pop() ?? gameName;
-    const result = await applyAutoSettings(targetDir, gamePath, gameName, [folder]);
+    const result = await applyAutoSettings(
+      targetDir, gamePath, gameName, [folder], detail?.nexus ? "xodus" : undefined
+    );
     if (result.ok) {
       await config.reload();
       toaster.toast({ title: t("Automatic settings applied"), body: detailName(plan, gameName) });

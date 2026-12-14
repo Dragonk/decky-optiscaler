@@ -117,7 +117,14 @@ XODUS_DIRECT = re.compile(r"--launch-game(?:=|\s+)['\"]?([0-9a-f]{16})")
 XODUS_PROFILE = re.compile(r"--nexus-profile(?:=|\s+)['\"]?([^'\"\s]+)")
 XODUS_GAME_ID = re.compile(r"\b([0-9a-f]{16})\b")
 XODUS_STATE = "launcher-state.json"
-XODUS_DEFAULT_SCRIPT = Path(".config") / "xodus-nexus" / "shortcuts" / "launch-game"
+XODUS_DEFAULT_PROFILE = Path(".config") / "xodus-nexus"
+XODUS_DEFAULT_SCRIPT = XODUS_DEFAULT_PROFILE / "shortcuts" / "launch-game"
+
+# Nexus Launcher (Xodus) discards the WINEDLLOVERRIDES it inherits from Steam's
+# shortcut and forces its own ``dxgi`` override, so a proxy under any other
+# name is never loaded, however the wiki recommends it. dxgi.dll is the one
+# filename a Nexus game can load OptiScaler from.
+NEXUS_REQUIRED_PROXY = "dxgi.dll"
 
 # Where each launcher's prefix keeps installed games, relative to drive_c.
 # Only dedicated games roots are listed. ``Program Files``, ``drive_c`` and the
@@ -1032,14 +1039,28 @@ def _wrapper_text(exe):
         return ""
 
 
-def _xodus_state(script):
-    """The parsed launcher-state.json of the profile a launch script belongs to."""
-    state = Path(script).parent.parent / XODUS_STATE
+def _read_state(state):
+    """One launcher-state.json parsed, or None when it is absent or broken."""
     try:
-        data = json.loads(state.read_text(encoding="utf-8", errors="replace"))
+        data = json.loads(Path(state).read_text(encoding="utf-8", errors="replace"))
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None
+
+
+def _xodus_state(script):
+    """The parsed launcher-state.json of the profile a launch script belongs to."""
+    return _read_state(Path(script).parent.parent / XODUS_STATE)
+
+
+def _xodus_games(data):
+    """Every installed-game entry of one launcher-state.json, as a list."""
+    games = data.get("games") or []
+    if isinstance(games, dict):
+        # A profile written as an id-keyed map rather than the current list.
+        games = [dict(game, id=game.get("id") or key)
+                 for key, game in games.items() if isinstance(game, dict)]
+    return [game for game in games if isinstance(game, dict)]
 
 
 def _case_child(folder, wanted):
@@ -1095,13 +1116,8 @@ def _xodus_game(data, game_id, name=None):
     folder can be learned from at all. Without it the install folder
     answers, as before.
     """
-    games = data.get("games") or []
-    if isinstance(games, dict):
-        # A profile written as an id-keyed map rather than the current list.
-        games = [dict(game, id=game.get("id") or key)
-                 for key, game in games.items() if isinstance(game, dict)]
-    for game in games:
-        if not isinstance(game, dict) or game.get("id") != game_id:
+    for game in _xodus_games(data):
+        if game.get("id") != game_id:
             continue
         folder = game.get("path")
         if folder and Path(folder).is_dir():
@@ -1153,6 +1169,61 @@ def _xodus_shortcut(command, name=None, home=None):
         data = _xodus_state(base)
         if data is not None:
             return _xodus_game(data, direct.group(1), name)
+    return None
+
+
+def nexus_profiles(home=None, extra=()):
+    """The Nexus profile folders that can be found without a shortcut.
+
+    The default profile always sits in ``~/.config/xodus-nexus``. A custom
+    ``--nexus-profile`` is only named by the launch line that uses it, so the
+    caller passes those in when it already knows one.
+    """
+    wanted = [Path(home or Path.home()) / XODUS_DEFAULT_PROFILE]
+    wanted += [Path(profile).expanduser() for profile in extra if profile]
+    seen, profiles = set(), []
+    for profile in wanted:
+        key = str(profile)
+        if key not in seen:
+            seen.add(key)
+            profiles.append(profile)
+    return profiles
+
+
+def _under(path, root):
+    """Whether *path* is *root* or lives inside it."""
+    try:
+        return Path(os.path.abspath(path)).is_relative_to(Path(os.path.abspath(root)))
+    except (TypeError, ValueError, OSError):
+        return False
+
+
+def nexus_game(game_dir, home=None, profiles=()):
+    """The Nexus Launcher record that owns a game folder, or None.
+
+    Nexus games are identified by the launcher's own state file rather than
+    by the shortcut that opened them: the folder is a game's when the game's
+    recorded install root is it or an ancestor. That is what lets the panel
+    know the proxy has to be ``dxgi.dll`` even when the folder was reached
+    from a custom library instead of from Nexus's shortcut.
+    """
+    target = Path(game_dir)
+    for profile in nexus_profiles(home, profiles):
+        data = _read_state(profile / XODUS_STATE)
+        if data is None:
+            continue
+        for game in _xodus_games(data):
+            folder = game.get("path")
+            if not folder or not _under(target, folder):
+                continue
+            executable = game.get("executable")
+            exe_dir = _xodus_exe_dir(folder, executable) if executable else None
+            return {
+                "profile": str(profile),
+                "root": str(folder),
+                "title": game.get("title"),
+                "exe_dir": str(exe_dir) if exe_dir else None,
+            }
     return None
 
 

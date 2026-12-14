@@ -49,7 +49,11 @@ for the Xbox Ally X.
   configured inside Xodus reach the game, and Xodus already forces the
   native `dxgi.dll` its runtime loads from the view. Install OptiScaler as
   `dxgi.dll` for Nexus titles: a proxy under another name (for example
-  `version.dll`) will not be loaded because Nexus discards the Steam overrides. The live panel offers
+  `version.dll`) will not be loaded because Nexus discards the Steam overrides.
+  The plugin knows a Nexus game from the launcher's own `launcher-state.json`
+  (and from the shortcut that started it), so its plan and its install panel
+  use `dxgi.dll` whatever the wiki recommends, and an existing install under
+  another name is called out as one Nexus cannot load. The live panel offers
   `Check Xodus launch views`: run it while the game is up and it reads the
   view the executable actually started from — found next to the game's root,
   which may sit several levels above the folder the panel manages — reporting
