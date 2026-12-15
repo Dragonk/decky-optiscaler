@@ -838,6 +838,13 @@ export function SetupChecklist({
               </Notice>
             </PanelSectionRow>
           ) : null}
+          {nexus?.stray_install ? (
+            <PanelSectionRow>
+              <Notice tone="warn" title={t("OptiScaler is installed where Nexus never loads it")}>
+                {t("A copy sits in {0}, but the game runs from {1}. Install into {1}; the old copy can then be removed from Manual setup.", [nexus.stray_install, detail.target])}
+              </Notice>
+            </PanelSectionRow>
+          ) : null}
           {!planned && !loadingWiki ? (
             <PanelSectionRow>
               <Focusable style={{ display: "flex" }}>

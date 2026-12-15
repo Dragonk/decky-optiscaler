@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.0.37] - 2026-12-15
+
+### Fixed
+
+- **Nexus games target the folder of the executable that actually renders
+  them.** Nexus's state records the executable it launches, and for packaged
+  titles that can be a small launcher stub at the install root — Aphelion's
+  recorded `PIO-WinGDK-Shipping.exe` is 370 KB next to the real 182 MB game in
+  `PIO/Binaries/WinGDK`. For Nexus games the exe scan now outranks that stub,
+  so OptiScaler is installed next to the renderer, where the launch view
+  mirrors it and Wine loads it.
+- **An OptiScaler install beside the stub is reported instead of treated as
+  installed.** The panel says a copy sits where Nexus never loads it and names
+  the folder the game actually runs from, rather than showing a working-looking
+  install that is inert.
+
 ## [0.0.36] - 2026-12-14
 
 ### Fixed

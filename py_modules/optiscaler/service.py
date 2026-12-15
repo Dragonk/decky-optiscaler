@@ -423,7 +423,8 @@ class OptiScalerService:
                      "exe_dir": None}
         if found is None:
             return None
-        return {**found, "required_proxy": launchers.NEXUS_REQUIRED_PROXY}
+        return {**found, "required_proxy": launchers.NEXUS_REQUIRED_PROXY,
+                "stray_install": None}
 
     async def get_game(self, game_path, name=None, launcher=None):
         """Everything the game detail page needs."""
@@ -443,19 +444,37 @@ class OptiScalerService:
                 root = installer.detect(str(path))
                 detection = root if root["installed"] else None
 
-            if detection:
+            stub = str(nexus.get("exe_dir")) if nexus and nexus.get("exe_dir") else None
+            best = candidates[0]["path"] if candidates else None
+            if nexus:
+                # A Nexus game runs from a launch view that mirrors this folder,
+                # and a proxy loads only from the folder of the executable that
+                # renders the game. The launcher's recorded executable can be a
+                # launcher stub at the root -- Aphelion's is -- so the exe scan
+                # outranks it, and an install next to the stub is reported as
+                # one the game cannot load rather than kept as the target.
+                if saved_target and saved_target != stub:
+                    target = saved_target
+                elif best:
+                    target = best
+                elif stub:
+                    target = stub
+                elif saved_target:
+                    target = saved_target
+                else:
+                    target = str(path)
+            elif detection:
                 target = detection["path"]
             elif saved_target:
                 target = saved_target
-            elif nexus and nexus.get("exe_dir"):
-                # An encrypted Nexus package keeps its executable as a blob no
-                # scan can find, but the launcher's own record names the folder
-                # it runs from -- the folder the launch view fills in.
-                target = nexus["exe_dir"]
             elif candidates:
                 target = candidates[0]["path"]
             else:
                 target = str(path)
+
+            if (nexus and detection and detection.get("installed")
+                    and detection["path"] != target):
+                nexus = {**nexus, "stray_install": detection["path"]}
 
             info = installer.detect(target)
             ini_info = {"present": False, "legacy": False, "keys": 0}

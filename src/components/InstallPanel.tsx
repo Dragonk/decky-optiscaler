@@ -328,6 +328,13 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
             </Notice>
           </PanelSectionRow>
         ) : null}
+        {nexus?.stray_install ? (
+          <PanelSectionRow>
+            <Notice tone="warn" title={t("OptiScaler is installed where Nexus never loads it")}>
+              {t("A copy sits in {0}, but the game runs from {1}. Install here, then remove the old copy by choosing that folder as the install location.", [shorten(nexus.stray_install), shorten(target)])}
+            </Notice>
+          </PanelSectionRow>
+        ) : null}
         {detail.install.installed ? (
           <PanelSectionRow>
             <div style={{ padding: "2px 0" }}>

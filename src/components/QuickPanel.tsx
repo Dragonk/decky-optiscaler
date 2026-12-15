@@ -166,7 +166,15 @@ function NowPlayingTab({
         </PanelSectionRow>
       </PanelSection>
 
-      {installed && detail?.nexus && detail.install.filename !== detail.nexus.required_proxy ? (
+      {detail?.nexus?.stray_install ? (
+        <PanelSection>
+          <PanelSectionRow>
+            <Notice tone="warn" title={t("OptiScaler is installed where Nexus never loads it")}>
+              {t("A copy sits in {0}, but Nexus runs the game from {1}. Install it into {1}.", [detail.nexus.stray_install, detail.target])}
+            </Notice>
+          </PanelSectionRow>
+        </PanelSection>
+      ) : installed && detail?.nexus && detail.install.filename !== detail.nexus.required_proxy ? (
         <PanelSection>
           <PanelSectionRow>
             <Notice tone="warn" title={t("Nexus will not load {0}", [detail.install.filename ?? ""])}>

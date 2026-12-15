@@ -88,6 +88,13 @@ export function NowPlaying({
               : t("This does not look like an installed Steam game, so its folder could not be found.")}
           </Notice>
         </PanelSectionRow>
+        {detail?.nexus?.stray_install ? (
+          <PanelSectionRow>
+            <Notice tone="warn" title={t("OptiScaler is installed where Nexus never loads it")}>
+              {t("A copy sits in {0}, but Nexus runs the game from {1}. Install it into {1}.", [detail.nexus.stray_install, detail.target])}
+            </Notice>
+          </PanelSectionRow>
+        ) : null}
         <PanelSectionRow>
           <ButtonItem
             layout="below"

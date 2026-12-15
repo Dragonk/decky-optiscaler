@@ -155,6 +155,12 @@ export interface NexusInfo {
   title: string | null;
   exe_dir: string | null;
   required_proxy: string;
+  /**
+   * An OptiScaler install found outside the target folder the game actually
+   * runs from (for example next to Nexus's launcher stub). Nexus never loads
+   * a proxy from there, so it is reported rather than treated as installed.
+   */
+  stray_install: string | null;
 }
 
 export interface GameDetail {

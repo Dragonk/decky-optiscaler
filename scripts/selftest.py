@@ -131,29 +131,40 @@ async def run():
 
         print("\nNexus Launcher games")
         # Nexus discards Steam's DLL overrides and loads only its own dxgi, so
-        # a game it owns has to be managed as dxgi.dll -- and its recorded
-        # executable, not a scan of an encrypted package, is the target.
+        # a game it owns has to be managed as dxgi.dll -- and the folder that
+        # matters is the one of the executable that renders the game, not the
+        # launcher stub Nexus records.
         nexus_profile = home / ".config" / "xodus-nexus"
         nexus_profile.mkdir(parents=True)
         nexus_root = root / "games" / "Nexus"
-        nexus_exe = nexus_root / "Aphelion" / "Binaries" / "Win64"
+        nexus_aphelion = nexus_root / "Aphelion"
+        nexus_exe = nexus_aphelion / "Binaries" / "Win64"
         nexus_exe.mkdir(parents=True)
         (nexus_exe / "Aphelion-Win64-Shipping.exe").write_bytes(b"MZ")
+        (nexus_aphelion / "PIO-WinGDK-Shipping.exe").write_bytes(b"MZ")
         (nexus_profile / "launcher-state.json").write_text(json.dumps({
             "games": [{
                 "id": "0123456789abcdef", "title": "Aphelion",
-                "path": str(nexus_root / "Aphelion"),
-                "executable": "Binaries" + chr(92) + "Win64" + chr(92)
-                              + "Aphelion-Win64-Shipping.exe",
+                "path": str(nexus_aphelion),
+                "executable": "PIO-WinGDK-Shipping.exe",
             }],
         }))
-        aphelion = await service.get_game(str(nexus_root / "Aphelion"), "Aphelion")
+        aphelion = await service.get_game(str(nexus_aphelion), "Aphelion")
         check("a Nexus game is recognised from the launcher's state file",
               aphelion["nexus"] and aphelion["nexus"]["required_proxy"] == "dxgi.dll",
               aphelion["nexus"])
-        check("and its executable folder is the install target",
+        check("the exe scan outranks the launcher's stub folder",
               aphelion["target"].replace("\\", "/").endswith("Binaries/Win64"),
               aphelion["target"])
+        # Install where the stub is, the way an older plugin would have:
+        await service.install(str(nexus_aphelion), "dxgi.dll")
+        aphelion = await service.get_game(str(nexus_aphelion), "Aphelion")
+        check("an install beside the stub is not taken as the target",
+              aphelion["target"].replace("\\", "/").endswith("Binaries/Win64"),
+              aphelion["target"])
+        check("and is reported as one Nexus never loads",
+              aphelion["nexus"]["stray_install"] == str(nexus_aphelion),
+              aphelion["nexus"])
         check("a game outside Nexus is not Nexus's",
               detail["nexus"] is None, detail["nexus"])
 
