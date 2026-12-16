@@ -1374,6 +1374,11 @@ def check_non_steam_shortcut():
         check("but its start directory is taken when that does exist",
               steam_mod.shortcut_folder('"/nowhere/at/all/game.exe"', f'"{game}"')
               == str(game))
+        check("a shell wrapper never resolves to /bin",
+              steam_mod.shortcut_folder('"/bin/sh"', '"/bin/"') is None)
+        check("nor does a start directory in a system bin folder",
+              steam_mod.shortcut_folder('"/nowhere/at/all/game.exe"', '"/usr/bin"')
+              is None)
 
         # Launch options for a shortcut are in this file, not localconfig.vdf,
         # where it has no entry at all. Reading the wrong one answers "this
@@ -1420,8 +1425,9 @@ def check_launcher_shortcuts():
     Six stores do this through NonSteamLaunchers — Epic, Battle.net, Ubisoft
     Connect, EA App, Amazon Games and GOG Galaxy — and Xodus Nexus does it on
     its own: a native Linux AppImage, so its shortcuts are ``/bin/sh``
-    wrappers around a script it generates, with the game named by a 16-hex id
-    it keeps in its own ``launcher-state.json``. In every case the folder
+    wrappers around a script it generates, with the game named by an id it
+    keeps in its own profile (``launcher-state.json`` and, in the native
+    launcher, ``rust-install-<id>.json`` receipts). In every case the folder
     the target sits in is the launcher's own — the one folder OptiScaler must
     never be installed into — so the shortcut is resolved to the game's
     folder instead: Epic exactly, from the AppName in its URL against the
@@ -1789,6 +1795,80 @@ def check_launcher_shortcuts():
               launchers.nexus_game(str(home / "Elsewhere"), home) is None)
         check("Nexus loads OptiScaler only as dxgi.dll",
               launchers.NEXUS_REQUIRED_PROXY == "dxgi.dll")
+
+        # The native Rust/Slint launcher (0.6+) moved its profile under the
+        # XDG data directory and records installed games as receipts whose id
+        # is the one its Steam shortcuts name. The launcher-state row may
+        # still be a legacy import pointing at an old Electron folder that no
+        # longer exists, so the receipt -- and the library it names -- is what
+        # resolves the game. Libraries are chosen by hand: there can be
+        # several, and a game is found in whichever one holds it.
+        native = home / ".local" / "share" / "nexus" / "profile"
+        (native / "shortcuts").mkdir(parents=True)
+        native_script = native / "shortcuts" / "launch-game"
+        native_script.write_text("#!/bin/sh\n")
+        (native / "shortcuts" / "launch-nexus").write_text("#!/bin/sh\n")
+        external = root / "sdcard" / "Nexus Games"
+        aphelion = external / "Aphelion"
+        aphelion_exe = aphelion / "PIO" / "Binaries" / "WinGDK"
+        aphelion_exe.mkdir(parents=True)
+        (aphelion / "PIO-WinGDK-Shipping.exe").write_bytes(b"MZ")
+        (aphelion_exe / "PIO-WinGDK-Shipping.exe").write_bytes(b"MZ")
+        old_root = home / "Games" / "Xodus Nexus"
+        native_id = "9NK8947Z28XL-decb5a6e0b2b8a7a5f59f74fd0d4e2ed"
+        (native / "launcher-state.json").write_text(json.dumps({
+            "games": [{"id": "8f51c29329bb73df", "title": "Aphelion",
+                       "path": str(old_root / "Aphelion"),
+                       "executable": "PIO-WinGDK-Shipping.exe",
+                       "installState": "ready", "origin": "import"}],
+            "settings": {},
+        }))
+        (native / ("rust-install-" + native_id + ".json")).write_text(json.dumps({
+            "schema": 5, "kind": None, "parentInstall": None,
+            "state": "complete", "bytes": 1024,
+            "title": "Aphelion", "directoryName": "Aphelion",
+            "library": {"id": "library-x", "path": str(external)},
+        }))
+        appid = shortcut(-1234567820, "Aphelion", "/bin/sh", "/bin/",
+                         f'"{native_script}" "{native_id}"')
+        found = steam_mod.find_by_appid(home, appid)
+        check("a native Nexus shortcut resolves through its install receipt",
+              found and found["source"] == "xodus"
+              and found["path"] == str(aphelion), found)
+        record = launchers.nexus_game(str(aphelion_exe), home)
+        check("a native Nexus profile is read from the XDG data directory",
+              record and record["root"] == str(aphelion)
+              and record["profile"] == str(native)
+              and record["native"] is True, record)
+        legacy_record = launchers.nexus_game(str(nexus_exe), home)
+        check("and the Electron profile still resolves as the legacy launcher",
+              legacy_record and legacy_record["native"] is False, legacy_record)
+
+        appid = shortcut(-1234567821, "Aphelion",
+                         f'"{home}/Games/Nexus-x86_64.AppImage"', "/bin/",
+                         f'--profile "{native}" --launch-game {native_id}')
+        found = steam_mod.find_by_appid(home, appid)
+        check("a direct --launch-game line honours --profile",
+              found and found["path"] == str(aphelion), found)
+
+        second = root / "usb" / "Nexus Games"
+        second_game = second / "Second Title"
+        second_exe = second_game / "Binaries" / "Win64"
+        second_exe.mkdir(parents=True)
+        (second_exe / "Second.exe").write_bytes(b"MZ")
+        second_id = "ABC12345-0123456789abcdef0123456789abcdef"
+        (native / ("rust-install-" + second_id + ".json")).write_text(json.dumps({
+            "schema": 5, "kind": None, "parentInstall": None,
+            "state": "complete", "bytes": 512,
+            "title": "Second Title", "directoryName": "Second Title",
+            "library": {"id": "library-y", "path": str(second)},
+        }))
+        check("a second hand-added library is searched too",
+              (launchers.nexus_game(str(second_exe), home) or {}).get("root")
+              == str(second_game))
+        check("and the first library's game still resolves to its own folder",
+              (launchers.nexus_game(str(aphelion), home) or {}).get("root")
+              == str(aphelion))
 
         # A game installed on another drive is named by the prefix's own
         # dosdevices mapping -- Z: is the Unix root -- not by drive_c. Without

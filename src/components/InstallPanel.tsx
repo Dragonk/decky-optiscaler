@@ -112,7 +112,7 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
   const [launchNow, setLaunchNow] = useState<string | null>(null);
   const [launchRead, setLaunchRead] = useState(false);
   const proxies = status?.proxy_filenames ?? ["dxgi.dll"];
-  // Nexus discards Steam's DLL overrides and loads only its own dxgi, so the
+  // Nexus sets its own DLL override and loads dxgi, so the
   // wiki's proxy choice is irrelevant there: dxgi.dll is the only name that
   // can ever load.
   const nexus = detail.nexus;
@@ -323,7 +323,7 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
               title={t("Nexus Launcher")}
             >
               {filename === nexusProxy
-                ? t("Nexus loads only {0} and discards Steam's DLL overrides. Install with the game closed: a launch view only links what existed at launch.", [nexusProxy])
+                ? t("Nexus loads only {0}. Install with the game closed: a launch view only links what existed at launch.", [nexusProxy])
                 : t("Nexus loads only {0}, so {1} is never loaded. Pick {0} below.", [nexusProxy, filename])}
             </Notice>
           </PanelSectionRow>
@@ -490,7 +490,7 @@ export function InstallPanel({ detail, status, appid, live, onChanged }: Props) 
         {nexus ? (
           <PanelSectionRow>
             <Notice tone="info" title={t("Nexus sets the DLL override itself")}>
-              {t("Nexus ignores the launch options Steam passes its shortcuts and loads {0} from the game folder, so there is nothing to add here.", [nexusProxy])}
+              {t("Nexus sets the DLL override itself and loads {0} from the game folder, so there is nothing to add here.", [nexusProxy])}
             </Notice>
           </PanelSectionRow>
         ) : (

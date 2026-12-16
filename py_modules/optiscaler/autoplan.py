@@ -404,9 +404,9 @@ def build(recommendation, required_proxy=None):
     """A complete set-up plan, or one that reports itself unavailable.
 
     ``required_proxy`` is the filename the launcher in front of the game can
-    load, when it is picky: Nexus Launcher discards Steam's DLL overrides and
-    loads only ``dxgi.dll``, so the wiki's choice is replaced rather than
-    installed under a name that can never load.
+    load, when it is picky: Nexus Launcher sets its own DLL override and
+    loads ``dxgi.dll`` from the game folder, so the wiki's choice is replaced
+    rather than installed under a name it would never load.
     """
     plan = {
         "available": False,
@@ -434,7 +434,7 @@ def build(recommendation, required_proxy=None):
     filename = recommendation.get("filename") or DEFAULT_PROXY
     filename_source = recommendation.get("filename_source") or "default"
     if required_proxy and filename != required_proxy:
-        # Nexus ignores the override, so the wiki's proxy would never load.
+        # Nexus sets its own override, so the wiki's proxy would not load.
         # Install the one the launcher actually loads, and say who required it
         # instead of presenting it as the wiki's own recommendation.
         filename = required_proxy

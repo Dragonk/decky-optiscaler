@@ -353,6 +353,7 @@ class OptiScalerService:
                      else steam.folder_games(library_path))
             for game in games:
                 target = self.settings.get_target(game["path"])
+                target = target if target and Path(target).is_dir() else None
                 probe = target or game["path"]
                 detection = installer.detect(probe)
                 if not detection["installed"] and not target:
@@ -390,6 +391,7 @@ class OptiScalerService:
                     game["library"] = library["name"]
                     game["source"] = source
                     target = self.settings.get_target(game["path"])
+                    target = target if target and Path(target).is_dir() else None
                     probe = target or game["path"]
                     detection = installer.detect(probe)
                     if not detection["installed"] and not target:
@@ -414,13 +416,14 @@ class OptiScalerService:
 
         Read from the launcher's own state file when it can be found. A game
         resolved from a Nexus shortcut is Nexus's even when its profile cannot
-        be read -- a custom ``--nexus-profile`` lives wherever the launch line
-        says -- so the hint keeps the dxgi requirement in place there too.
+        be read -- a custom ``--profile``/``--nexus-profile`` lives wherever
+        the launch line says -- so the hint keeps the dxgi requirement in
+        place there too.
         """
         found = launchers.nexus_game(game_path, self.home)
         if found is None and str(launcher or "").lower() == "xodus":
             found = {"profile": None, "root": str(game_path), "title": None,
-                     "exe_dir": None}
+                     "exe_dir": None, "native": None}
         if found is None:
             return None
         return {**found, "required_proxy": launchers.NEXUS_REQUIRED_PROXY,
@@ -446,6 +449,11 @@ class OptiScalerService:
 
             stub = str(nexus.get("exe_dir")) if nexus and nexus.get("exe_dir") else None
             best = candidates[0]["path"] if candidates else None
+            # A saved target only counts while it still exists: a game moved
+            # to another library (or migrated from the Electron launcher)
+            # leaves the old folder behind, and keeping it would install
+            # OptiScaler where the game no longer runs.
+            saved_ok = saved_target if saved_target and Path(saved_target).is_dir() else None
             if nexus:
                 # A Nexus game runs from a launch view that mirrors this folder,
                 # and a proxy loads only from the folder of the executable that
@@ -453,20 +461,20 @@ class OptiScalerService:
                 # launcher stub at the root -- Aphelion's is -- so the exe scan
                 # outranks it, and an install next to the stub is reported as
                 # one the game cannot load rather than kept as the target.
-                if saved_target and saved_target != stub:
-                    target = saved_target
+                if saved_ok and saved_ok != stub:
+                    target = saved_ok
                 elif best:
                     target = best
                 elif stub:
                     target = stub
-                elif saved_target:
-                    target = saved_target
+                elif saved_ok:
+                    target = saved_ok
                 else:
                     target = str(path)
             elif detection:
                 target = detection["path"]
-            elif saved_target:
-                target = saved_target
+            elif saved_ok:
+                target = saved_ok
             elif candidates:
                 target = candidates[0]["path"]
             else:
@@ -708,7 +716,7 @@ class OptiScalerService:
         row or field each item came from, so "automatic" is never a black box.
 
         A Nexus game's plan always installs as ``dxgi.dll``: the launcher
-        discards the Steam override, so any other proxy is never loaded.
+        sets its own dxgi override, so another proxy is not loaded by default.
         """
         recommendation = await self.get_recommendation(name, extra_names, force, game_path)
         required = None

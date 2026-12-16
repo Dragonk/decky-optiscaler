@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.0.38] - 2026-12-16
+
+### Fixed
+
+- **Nexus Launcher 0.6 (native Rust/Slint) is supported.** The native launcher
+  moved its profile to `~/.local/share/nexus/profile`; the Electron profile in
+  `~/.config/xodus-nexus` is now a legacy import source. It also names Steam
+  shortcuts with the install-receipt id (`9NK8947Z28XL-decb…`) instead of the
+  old 16-hex id, so the plugin now reads both profile layouts, resolves a
+  shortcut through the `rust-install-<id>.json` receipts, and follows
+  `--profile` as well as `--nexus-profile`.
+- **Games in any hand-added Nexus library are found.** Nexus lets you point it
+  at several game folders; a receipt records the library a game was installed
+  into, so a game on an SD card or second drive resolves to its own folder
+  instead of the built-in library.
+- **A saved target that no longer exists is not kept.** When a game moves to
+  another library (or was migrated from the Electron launcher), the plugin
+  picks the new executable folder instead of installing into the old one.
+- The Nexus notes no longer claim Steam's launch options are ignored: the
+  native launcher keeps them, while the plugin still leaves Nexus's own launch
+  line untouched.
+
 ## [0.0.37] - 2026-12-15
 
 ### Fixed

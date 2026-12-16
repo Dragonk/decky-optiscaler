@@ -37,20 +37,25 @@ for the Xbox Ally X.
   store's own records (Epic manifests, Ubisoft's registry installs, EA and Battle.net configs,
   GOG manifests), and merges its launch options with the shortcut's instead of
   replacing them. Unknown launch schemes never fall back to `Program Files`.
-  Xodus Nexus (renamed Nexus Launcher in 0.5) works too: it is a
-  native Linux AppImage, not a Proton prefix, so its shortcuts name the game by id
-  and the plugin reads the launcher's own `launcher-state.json` to find the exact
-  folder. Encrypted games run differently: Xodus starts them out of a temporary
+  Xodus Nexus (renamed Nexus Launcher in 0.5 and rewritten as a native
+  Rust/Slint app in 0.6) works too: it is a native Linux AppImage, not a
+  Proton prefix, so its shortcuts name the game by id and the plugin reads the
+  launcher's own records to find the exact folder. The native launcher keeps
+  its profile under `~/.local/share/nexus/profile` (the Electron one used
+  `~/.config/xodus-nexus`) and can hold games in several hand-added libraries,
+  so the plugin reads each game's install receipt for the library it actually
+  lives in and the saved `launcher-state.json` rows for legacy imports.
+  Encrypted games run differently: Nexus starts them out of a temporary
   chain view it materializes next to the game's root folder, mirroring it by
   symlinks, and tears it down when the game exits — so anything installed
   into the game folder before launch, OptiScaler included, is visible to the
-  game, but nothing added while it runs is. Its backend also scrubs
-  `WINEDLLOVERRIDES` inherited from Steam's launch options — only the options
-  configured inside Xodus reach the game, and Xodus already forces the
-  native `dxgi.dll` its runtime loads from the view. Install OptiScaler as
-  `dxgi.dll` for Nexus titles: a proxy under another name (for example
-  `version.dll`) will not be loaded because Nexus discards the Steam overrides.
-  The plugin knows a Nexus game from the launcher's own `launcher-state.json`
+  game, but nothing added while it runs is. Install OptiScaler as
+  `dxgi.dll` for Nexus titles: the launcher sets its own `dxgi` override, so a
+  proxy under another name (for example `version.dll`) is not loaded by
+  default. The native launcher no longer discards `WINEDLLOVERRIDES` from
+  Steam's launch options (the Electron one did), but the shortcut's launch
+  line belongs to Nexus, so the plugin leaves it alone.
+  The plugin knows a Nexus game from the launcher's own state and receipts
   (and from the shortcut that started it), so its plan and its install panel
   use `dxgi.dll` whatever the wiki recommends, and an existing install under
   another name is called out as one Nexus cannot load. The live panel offers
@@ -61,10 +66,12 @@ for the Xbox Ally X.
   control follows the game in there too: status, log and commands are read
   from and written to the view's copy of the game folder, so an encrypted
   game is steered live like any other. The folder managed is the one the
-  launcher's own state file says the game's executable runs from — package
-  installs keep that executable encrypted, invisible to any folder scan —
-  and a view the game's filesystem cannot hold lands in the system's
-  temporary directory, which is searched too. Install live control with
+  game's renderer runs from: the executable folder the launcher records, or
+  the best executable folder found in the game's own tree when the record
+  names only a launcher stub. Package installs keep the executable
+  encrypted, invisible to any folder scan, and a view the game's filesystem
+  cannot hold lands in the system's temporary directory, which is searched
+  too. Install live control with
   the game closed, then start it: a view only links what existed at launch.
 - **Sets the game up from the wiki, online or not.** Your game is matched against the OptiScaler
   [Compatibility List](https://github.com/optiscaler/OptiScaler/wiki/Compatibility-List), with a

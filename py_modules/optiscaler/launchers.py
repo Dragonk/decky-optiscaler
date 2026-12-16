@@ -33,12 +33,15 @@ This module resolves such a shortcut to a folder that actually holds games:
   ``GamesConfig/<appid>.json`` whose ``installPath`` is the game folder; the
   per-store ``installed.json`` files are read too, because GamesConfig is only
   written once a game has been configured.
-* Xodus Nexus — renamed **Nexus Launcher** in 0.5 — is a native Linux
-  AppImage. Its Steam shortcuts are ``/bin/sh`` wrappers around a script the
-  launcher generates (``<profile>/shortcuts/launch-game <16-hex id>``), and
-  ``launcher-state.json`` names the game folder. A direct ``--launch-game``
-  shortcut may name a custom ``--nexus-profile``, whose state file is read
-  instead of the default profile's.
+* Xodus Nexus — renamed **Nexus Launcher** in 0.5 and rewritten as a native
+  Rust/Slint app in 0.6 — is a native Linux AppImage. Its Steam shortcuts are
+  ``/bin/sh`` wrappers around a script the launcher generates
+  (``<profile>/shortcuts/launch-game <id>``), and ``launcher-state.json``
+  names the game folder. The native launcher's profile lives under
+  ``~/.local/share/nexus/profile`` (the Electron one used
+  ``~/.config/xodus-nexus``), and games can sit in several libraries. A
+  direct ``--launch-game`` shortcut may name a custom ``--profile`` or
+  ``--nexus-profile``, whose state file is read instead of the default one's.
 
 Windows paths are mapped through the prefix's own ``dosdevices`` links, not
 always through ``drive_c``: a game installed on the SD card is
@@ -54,6 +57,7 @@ rather than writing OptiScaler into a shared directory.
 import json
 import os
 import re
+import shlex
 import tempfile
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -111,19 +115,30 @@ LAUNCHER_URIS = (
 LAUNCHER_URI_PREFIXES = tuple(prefix for prefix, _ in LAUNCHER_URIS)
 
 # Xodus Nexus / Nexus Launcher: a native Linux launcher, so its shortcut is
-# /bin/sh running a script it generated, with the game named by a 16-hex id.
+# /bin/sh running a script it generated, with the game named by an id. The
+# Electron launcher (through 0.5.1) used a 16-hex id; the native Rust/Slint
+# launcher (0.6+) uses the store id plus a digest, e.g.
+# ``9NK8947Z28XL-decb5a6e0b2b8a7a5f59f74fd0d4e2ed``.
 XODUS_SHORTCUT = re.compile(r"([^\s'\"]*shortcuts/launch-(game|nexus))")
-XODUS_DIRECT = re.compile(r"--launch-game(?:=|\s+)['\"]?([0-9a-f]{16})")
-XODUS_PROFILE = re.compile(r"--nexus-profile(?:=|\s+)['\"]?([^'\"\s]+)")
-XODUS_GAME_ID = re.compile(r"\b([0-9a-f]{16})\b")
+XODUS_DIRECT = re.compile(r"--launch-game(?:=|\s+)['\"]?([^\s'\"]+)")
+XODUS_PROFILE = re.compile(r"--(?:nexus-)?profile(?:=|\s+)['\"]?([^'\"\s]+)")
+XODUS_LEGACY_GAME_ID = re.compile(r"\b([0-9a-f]{16})\b")
 XODUS_STATE = "launcher-state.json"
+# The Electron profile (kept for launcher-state import and old shortcuts).
 XODUS_DEFAULT_PROFILE = Path(".config") / "xodus-nexus"
-XODUS_DEFAULT_SCRIPT = XODUS_DEFAULT_PROFILE / "shortcuts" / "launch-game"
+# The native launcher keeps its own profile under the XDG data directory:
+# ``<data>/nexus/profile`` in 0.6.1+, ``<data>/nexus/rust-profiles/default/service``
+# in the first native AppImage builds.
+NEXUS_DATA_PROFILE = Path("nexus") / "profile"
+NEXUS_INITIAL_PROFILE = Path("nexus") / "rust-profiles" / "default" / "service"
+# Any token a launch script can name a game by. Both launchers validate their
+# ids as alphanumerics and dashes, so this only has to keep flags and shell
+# placeholders out -- the caller checks that it is the token after the script.
+XODUS_GAME_ID_FORMAT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{2,63}$")
 
-# Nexus Launcher (Xodus) discards the WINEDLLOVERRIDES it inherits from Steam's
-# shortcut and forces its own ``dxgi`` override, so a proxy under any other
-# name is never loaded, however the wiki recommends it. dxgi.dll is the one
-# filename a Nexus game can load OptiScaler from.
+# Nexus Launcher sets its own ``dxgi`` override (native) so the dxgi.dll in a
+# game's folder is what loads, whichever proxy the wiki recommends. dxgi.dll
+# is therefore the one filename a Nexus game can load OptiScaler from.
 NEXUS_REQUIRED_PROXY = "dxgi.dll"
 
 # Where each launcher's prefix keeps installed games, relative to drive_c.
@@ -1054,13 +1069,87 @@ def _xodus_state(script):
 
 
 def _xodus_games(data):
-    """Every installed-game entry of one launcher-state.json, as a list."""
+    """Every saved-game entry of one launcher-state.json, as a list."""
     games = data.get("games") or []
     if isinstance(games, dict):
         # A profile written as an id-keyed map rather than the current list.
         games = [dict(game, id=game.get("id") or key)
                  for key, game in games.items() if isinstance(game, dict)]
     return [game for game in games if isinstance(game, dict)]
+
+
+def _install_receipts(profile):
+    """The games the native launcher records as completed install receipts.
+
+    The native launcher keeps ``rust-install-<id>.json`` per install in its
+    profile; the id is the one its Steam shortcuts name. A receipt also names
+    the library folder it was installed into -- libraries are chosen by hand
+    and there may be several -- so this is the only place a game's current
+    folder can be learned from when the launcher-state row is a legacy import
+    pointing at a folder that no longer exists.
+    """
+    games = []
+    try:
+        receipts = sorted(Path(profile).glob("rust-install-*.json"))
+    except OSError:
+        return games
+    for receipt in receipts:
+        game_id = receipt.name[len("rust-install-"):-len(".json")]
+        if not _valid_game_id(game_id):
+            continue
+        data = _read_state(receipt)
+        if not isinstance(data, dict):
+            continue
+        # Add-on content receipts hang off a base game; they are not games.
+        if data.get("kind") == "content" or data.get("parentInstall"):
+            continue
+        if data.get("state") != "complete":
+            continue
+        schema = data.get("schema")
+        leaf = data.get("directoryName") if schema == 5 else game_id
+        library = data.get("library")
+        root = library.get("path") if isinstance(library, dict) else None
+        if isinstance(root, str) and root and schema in (3, 4, 5):
+            folder = Path(root) / str(leaf)
+        else:
+            folder = Path(profile) / "Games" / str(leaf)
+        if not folder.is_dir():
+            continue
+        games.append({
+            "id": game_id,
+            "title": data.get("title") or data.get("name") or folder.name,
+            "path": str(folder),
+            "installState": "ready",
+            "storeId": (data.get("storeId") or data.get("base")
+                        or data.get("offer") or data.get("productId")),
+            "receipt": True,
+        })
+    return games
+
+
+def _profile_games(data, profile=None):
+    """Every game one profile knows: saved rows plus native install receipts.
+
+    A receipt is the authoritative word on where an install lives (libraries
+    can be added and removed), so it updates a saved row with the same id
+    instead of being dropped behind it. The row's executable is kept: it is
+    the one field the receipt does not record.
+    """
+    games = _xodus_games(data)
+    if profile is None:
+        return games
+    index = {game.get("id"): position for position, game in enumerate(games)}
+    for receipt in _install_receipts(profile):
+        position = index.get(receipt.get("id"))
+        if position is None:
+            index[receipt.get("id")] = len(games)
+            games.append(receipt)
+            continue
+        merged = {**games[position], **receipt}
+        if games[position].get("executable"):
+            merged["executable"] = games[position]["executable"]
+        games[position] = merged
+    return games
 
 
 def _case_child(folder, wanted):
@@ -1107,16 +1196,20 @@ def _xodus_exe_dir(folder, executable):
     return current if current.is_dir() else None
 
 
-def _xodus_game(data, game_id, name=None):
-    """The installed game a 16-hex shortcut id names, from the state file.
+def _xodus_game(data, game_id, name=None, profile=None):
+    """The installed game a shortcut id names, from the profile.
 
-    When the state names the game's executable, the folder that
+    The Electron launcher's ids were 16-hex; the native launcher names its
+    shortcuts with the install receipt id, and a state row may still be a
+    legacy import under a path hash. Both saved rows and native receipts are
+    searched. When a row names the game's executable, the folder that
     executable runs from is the one to manage: it is where OptiScaler has
     to sit, and for an installed package it is the only place that
     folder can be learned from at all. Without it the install folder
     answers, as before.
     """
-    for game in _xodus_games(data):
+    games = _profile_games(data, profile)
+    for game in games:
         if game.get("id") != game_id:
             continue
         folder = game.get("path")
@@ -1129,9 +1222,56 @@ def _xodus_game(data, game_id, name=None):
                 # rather than writing OptiScaler into the game root, where
                 # the real renderer may not load it.
                 return None
-            return {"name": game.get("title") or name or "Xodus Nexus game",
+            return {"name": game.get("title") or name or "Nexus Launcher game",
                     "path": str(exe_dir or folder), "source": "xodus"}
+    # A shortcut id may be the store id plus a digest while the saved row
+    # keeps the store id alone (or the other way round). Only an unambiguous
+    # store-id match is accepted.
+    store_matches = []
+    for game in games:
+        store = str(game.get("storeId") or "")
+        if store and (game_id == store or game_id.startswith(store + "-")):
+            folder = game.get("path")
+            if folder and Path(folder).is_dir():
+                store_matches.append(folder)
+    if len(set(store_matches)) == 1:
+        folder = store_matches[0]
+        return {"name": name or Path(folder).name, "path": str(folder),
+                "source": "xodus"}
     return None
+
+
+def _valid_game_id(value):
+    """Whether a token is shaped like a Nexus game id (old or new)."""
+    return bool(value) and bool(XODUS_GAME_ID_FORMAT.match(value))
+
+
+def _xodus_game_ids(command):
+    """The game ids named on a Nexus launch line, in order.
+
+    Read as shell words so the id is the token after the script (or after
+    ``--launch-game``), whatever quoting Steam stored. The Electron
+    launcher's 16-hex id is accepted as a fallback for lines that are too
+    mangled to tokenize.
+    """
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    ids = []
+    for index, word in enumerate(words):
+        following = words[index + 1] if index + 1 < len(words) else None
+        if word.endswith(("shortcuts/launch-game", "--launch-game")):
+            candidate = following
+        elif word.startswith("--launch-game="):
+            candidate = word.split("=", 1)[1]
+        else:
+            continue
+        if _valid_game_id(candidate):
+            ids.append(candidate)
+    if not ids:
+        ids = XODUS_LEGACY_GAME_ID.findall(command)
+    return ids
 
 
 def _xodus_shortcut(command, name=None, home=None):
@@ -1147,8 +1287,9 @@ def _xodus_shortcut(command, name=None, home=None):
         if data is None:
             return None
         if match.group(2) == "game":
-            ids = XODUS_GAME_ID.findall(command.replace(match.group(1), " "))
-            return _xodus_game(data, ids[-1], name) if ids else None
+            ids = _xodus_game_ids(command)
+            profile = Path(match.group(1)).parent.parent
+            return _xodus_game(data, ids[-1], name, profile) if ids else None
         # The launcher's own shortcut is not a game. Returning the shared
         # install root would let the UI pick an arbitrary game under it and
         # write OptiScaler into the wrong folder, so refuse it. The caller
@@ -1156,30 +1297,58 @@ def _xodus_shortcut(command, name=None, home=None):
         return None
     # A shortcut that calls the AppImage with --launch-game itself — the way a
     # tool other than Nexus wires it up. The profile may be named on the same
-    # line: Nexus accepts ``--nexus-profile <dir>``, and a custom profile keeps
-    # its own launcher-state.json, so the default profile is only the fallback.
+    # line (``--nexus-profile`` in the Electron launcher, ``--profile`` in the
+    # native one), and a custom profile keeps its own launcher-state.json, so
+    # the default profiles are only the fallback.
     direct = XODUS_DIRECT.search(command)
     if direct:
-        base = Path(home or Path.home()) / XODUS_DEFAULT_SCRIPT
+        ids = _xodus_game_ids(command)
+        game_id = direct.group(1) if _valid_game_id(direct.group(1)) else (
+            ids[-1] if ids else None)
+        if not game_id:
+            return None
+        bases = []
         profile = XODUS_PROFILE.search(command)
         if profile:
-            candidate = Path(profile.group(1)).expanduser()
-            if candidate.is_dir():
-                base = candidate / "shortcuts" / "launch-game"
-        data = _xodus_state(base)
-        if data is not None:
-            return _xodus_game(data, direct.group(1), name)
+            bases.append(Path(profile.group(1)).expanduser()
+                         / "shortcuts" / "launch-game")
+        bases += [folder / "shortcuts" / "launch-game"
+                  for folder in nexus_profiles(home)]
+        for base in bases:
+            data = _xodus_state(base)
+            if data is not None:
+                return _xodus_game(data, game_id, name, base.parent.parent)
     return None
+
+
+def _data_home(home):
+    """The XDG data directory, where the native Nexus profile lives."""
+    configured = os.environ.get("XDG_DATA_HOME")
+    if configured and os.path.isabs(configured):
+        return Path(configured)
+    return Path(home) / ".local" / "share"
 
 
 def nexus_profiles(home=None, extra=()):
     """The Nexus profile folders that can be found without a shortcut.
 
-    The default profile always sits in ``~/.config/xodus-nexus``. A custom
-    ``--nexus-profile`` is only named by the launch line that uses it, so the
-    caller passes those in when it already knows one.
+    The native Rust/Slint launcher (0.6+) keeps its profile under the XDG
+    data directory; the first native AppImage builds used a nested
+    ``rust-profiles`` layout, and the Electron launcher's profile in
+    ``~/.config/xodus-nexus`` is still read because it is what the native
+    launcher imports from and old shortcuts still point at. A custom
+    ``--profile``/``--nexus-profile`` is only named by the launch line that
+    uses it, so the caller passes those in when it already knows one.
     """
-    wanted = [Path(home or Path.home()) / XODUS_DEFAULT_PROFILE]
+    home = Path(home or Path.home())
+    # The launcher follows XDG_DATA_HOME, but the plugin's process can have a
+    # different environment than the one Steam gave the launcher, so the
+    # standard location is asked as well as the configured one.
+    data_homes = [_data_home(home), home / ".local" / "share"]
+    wanted = []
+    for data in data_homes:
+        wanted += [data / NEXUS_DATA_PROFILE, data / NEXUS_INITIAL_PROFILE]
+    wanted.append(home / XODUS_DEFAULT_PROFILE)
     wanted += [Path(profile).expanduser() for profile in extra if profile]
     seen, profiles = set(), []
     for profile in wanted:
@@ -1212,17 +1381,22 @@ def nexus_game(game_dir, home=None, profiles=()):
         data = _read_state(profile / XODUS_STATE)
         if data is None:
             continue
-        for game in _xodus_games(data):
+        for game in _profile_games(data, profile):
             folder = game.get("path")
             if not folder or not _under(target, folder):
                 continue
             executable = game.get("executable")
             exe_dir = _xodus_exe_dir(folder, executable) if executable else None
+            # The Electron launcher discarded the WINEDLLOVERRIDES it
+            # inherited; the native one keeps them (and applies the shortcut's
+            # own), so the two need different advice about launch options.
+            legacy = _under(profile, Path(home or Path.home()) / XODUS_DEFAULT_PROFILE)
             return {
                 "profile": str(profile),
                 "root": str(folder),
                 "title": game.get("title"),
                 "exe_dir": str(exe_dir) if exe_dir else None,
+                "native": not legacy,
             }
     return None
 

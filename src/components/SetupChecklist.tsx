@@ -347,7 +347,7 @@ export function SetupChecklist({
   onResetConfig,
 }: Readonly<Props>) {
   const installed = Boolean(detail.install.installed);
-  // Nexus Launcher loads only dxgi.dll (it discards Steam's overrides), so a
+  // Nexus Launcher sets its own override and loads dxgi.dll, so a
   // Nexus game has no launch-options step at all: the launcher owns that.
   const nexus = detail.nexus;
   const planned = plan?.available ? plan : null;
@@ -834,7 +834,7 @@ export function SetupChecklist({
           {nexus ? (
             <PanelSectionRow>
               <Notice tone="info" title={t("Nexus Launcher game")}>
-                {t("Nexus loads only {0} and discards Steam's DLL overrides, so that is what gets installed. Install while the game is closed: a launch view only links what existed at launch.", [nexus.required_proxy])}
+                {t("Nexus loads only {0}, so that is what gets installed. Install while the game is closed: a launch view only links what existed at launch.", [nexus.required_proxy])}
               </Notice>
             </PanelSectionRow>
           ) : null}
@@ -924,7 +924,7 @@ export function SetupChecklist({
               <PanelSectionRow>
                 <Field
                   label={t("Launch options")}
-                  description={t("Nexus sets the DLL override itself and ignores what Steam passes, so there is nothing to configure here.")}
+                  description={t("Nexus sets the DLL override itself, so there is nothing to configure here.")}
                   bottomSeparator="standard"
                   childrenLayout="inline"
                   childrenContainerWidth="min"
@@ -1057,7 +1057,7 @@ export function SetupChecklist({
               }
             >
               {detail.install.filename === nexus.required_proxy
-                ? t("Nexus loads only {0} and sets the DLL override itself; Steam's launch options for this shortcut are ignored.", [nexus.required_proxy])
+                ? t("Nexus loads only {0} and sets the DLL override itself.", [nexus.required_proxy])
                 : t("Installed as {0}, but Nexus loads only {1}. Close the game and reinstall it as {1} from Manual setup.", [detail.install.filename, nexus.required_proxy])}
             </Notice>
           </PanelSectionRow>

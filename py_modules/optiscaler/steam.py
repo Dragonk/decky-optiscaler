@@ -225,6 +225,18 @@ def _unquote(value):
     return (value or "").strip().strip('"').strip()
 
 
+SHELL_EXES = {"sh", "bash", "dash", "zsh", "fish"}
+
+
+def _system_bin(folder):
+    """Whether a folder is a shell's own directory, never a game's."""
+    try:
+        resolved = Path(folder).resolve()
+    except OSError:
+        return False
+    return str(resolved) in ("/bin", "/usr/bin", "/sbin", "/usr/sbin")
+
+
 def shortcut_folder(exe, start_dir=None):
     """The folder to manage OptiScaler in, for a target this plugin was given.
 
@@ -235,10 +247,17 @@ def shortcut_folder(exe, start_dir=None):
     shortcut's start directory is only a fallback for a target that is a
     launcher script somewhere else. Neither is trusted without looking: a
     shortcut can name a path that no longer exists, or one inside a Proton
-    prefix this plugin cannot see.
+    prefix this plugin cannot see. A shell is a wrapper, never the game, so it
+    never resolves to the shell's own folder (``/bin``): Nexus's shortcuts are
+    exactly ``/bin/sh`` plus a script, and when the script cannot be read the
+    honest answer is no folder at all.
     """
     exe = _unquote(exe)
     start_dir = _unquote(start_dir)
+    if exe and Path(exe).name.lower() in SHELL_EXES:
+        exe = ""
+    if start_dir and _system_bin(start_dir):
+        start_dir = ""
     if exe:
         target = Path(exe)
         try:

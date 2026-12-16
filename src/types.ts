@@ -144,10 +144,11 @@ export interface IniInfo {
 /**
  * Nexus Launcher's own record of a game, when the folder belongs to one.
  *
- * Nexus discards the DLL overrides Steam passes its shortcuts and loads only
- * its own `dxgi.dll`, so `required_proxy` is the one filename that can ever
- * load there. `profile` is null when the game was reached from a shortcut
- * naming a custom `--nexus-profile` the state file could not be read from.
+ * Nexus sets its own DLL override and loads the game folder's `dxgi.dll`,
+ * so `required_proxy` is the one filename that can load there. `profile` is
+ * null when the game was reached from a shortcut naming a custom
+ * `--profile`/`--nexus-profile` the state file could not be read from, and
+ * `native` says which launcher generation recorded it (null when unknown).
  */
 export interface NexusInfo {
   root: string;
@@ -155,6 +156,7 @@ export interface NexusInfo {
   title: string | null;
   exe_dir: string | null;
   required_proxy: string;
+  native?: boolean | null;
   /**
    * An OptiScaler install found outside the target folder the game actually
    * runs from (for example next to Nexus's launcher stub). Nexus never loads
